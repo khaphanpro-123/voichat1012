@@ -91,7 +91,8 @@ export async function POST(request: NextRequest) {
         }
       )
       
-      apiCache.invalidate(`vocab:${userId}`)
+      apiCache.invalidate(`vocab:${appDbName}:${userId}:`)
+      apiCache.invalidate(`progress:${appDbName}:${userId}`)
       return NextResponse.json({
         success: true,
         message: "Vocabulary updated",
@@ -118,7 +119,8 @@ export async function POST(request: NextRequest) {
       created_at: new Date(),
     })
 
-    apiCache.invalidate(`vocab:${userId}`)
+    apiCache.invalidate(`vocab:${appDbName}:${userId}:`)
+    apiCache.invalidate(`progress:${appDbName}:${userId}`)
     return NextResponse.json({
       success: true,
       message: "Vocabulary saved",
@@ -240,6 +242,9 @@ export async function DELETE(request: NextRequest) {
         { status: 404 }
       )
     }
+
+    apiCache.invalidate(`vocab:${appDbName}:${userId}:`)
+    apiCache.invalidate(`progress:${appDbName}:${userId}`)
 
     return NextResponse.json({
       success: true,

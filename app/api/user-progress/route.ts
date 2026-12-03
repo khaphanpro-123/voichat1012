@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/db";
 import getClientPromise, { getAppDbName } from "@/lib/mongodb";
 import UserProgress from "@/app/models/UserProgress";
@@ -17,6 +19,16 @@ const XP_REWARDS = {
   vocabularyLearned: 5,
   pronunciationPractice: 10,
 };
+
+async function sessionOwnerId(): Promise<string | null> {
+  const session = await getServerSession(authOptions);
+  const id = (session?.user as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" && /^[a-fA-F0-9]{24}$/.test(id) ? id : null;
+}
+
+function requestedOwnerDiffers(requested: unknown, ownerId: string): boolean {
+  return requested !== undefined && requested !== null && requested !== ownerId;
+}
 
 // Calculate level from XP
 function calculateLevel(totalXp: number) {
@@ -51,10 +63,10 @@ function getLevelProgress(totalXp: number) {
 // GET - Get user progress (optimized with lean query and parallel execution)
 export async function GET(req: NextRequest) {
   try {
-    const userId = req.nextUrl.searchParams.get("userId");
-    
-    if (!userId) {
-      return NextResponse.json({ success: false, message: "userId required" }, { status: 400 });
+    const userId = await sessionOwnerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
+    if (requestedOwnerDiffers(req.nextUrl.searchParams.get("userId"), userId)) {
+      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
     }
 
     const appDbName = getAppDbName();
@@ -143,12 +155,13 @@ export async function GET(req: NextRequest) {
 // POST - Update user progress (FIRE-AND-FORGET - returns immediately)
 export async function POST(req: NextRequest) {
   try {
+    const userId = await sessionOwnerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
+    const body = await req.json();
+    if (requestedOwnerDiffers(body?.userId, userId)) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    const { activity, studyTime = 0 } = body || {};
+    if (!activity) return NextResponse.json({ success: false, message: "activity required" }, { status: 400 });
     getAppDbName(); // Fail closed before queueing work if Preview DB is missing.
-    const { userId, activity, studyTime = 0 } = await req.json();
-    
-    if (!userId || !activity) {
-      return NextResponse.json({ success: false, message: "userId and activity required" }, { status: 400 });
-    }
 
     // Fire-and-forget: enqueue task and return immediately
     taskQueue.fireAndForget(TASK_TYPES.TRACK_PROGRESS, { userId, activity, studyTime });
@@ -170,12 +183,13 @@ export async function POST(req: NextRequest) {
 // PUT - Add common mistake (FIRE-AND-FORGET)
 export async function PUT(req: NextRequest) {
   try {
+    const userId = await sessionOwnerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
+    const body = await req.json();
+    if (requestedOwnerDiffers(body?.userId, userId)) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    const { mistake } = body || {};
+    if (!mistake) return NextResponse.json({ success: false, message: "mistake required" }, { status: 400 });
     getAppDbName(); // Fail closed before queueing work if Preview DB is missing.
-    const { userId, mistake } = await req.json();
-    
-    if (!userId || !mistake) {
-      return NextResponse.json({ success: false, message: "userId and mistake required" }, { status: 400 });
-    }
     
     // Fire-and-forget
     taskQueue.fireAndForget(TASK_TYPES.TRACK_PROGRESS, { userId, mistake });
