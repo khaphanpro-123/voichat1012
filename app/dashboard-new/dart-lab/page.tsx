@@ -124,7 +124,7 @@ export default function DartLabPage() {
       <div className="max-w-3xl mx-auto p-6 space-y-10">
 
         <div role="status" className="rounded-2xl p-4 font-semibold" style={{ background: C.yellowLight, color: C.grayText, border: `2px solid ${C.yellowDark}` }}>
-          MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh, kết quả nghiên cứu hay lịch DART đang áp dụng. Nút bên dưới mở kho từ vựng hiện có.
+          MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh hay kết quả nghiên cứu. Trang ôn từ dạy học có quy tắc thử nghiệm riêng và không tạo dữ liệu nghiên cứu.
         </div>
 
         {/* ── 1. HERO — DART là gì + tác dụng + CTA duy nhất ────────────────── */}
@@ -141,6 +141,9 @@ export default function DartLabPage() {
                 Xem ý tưởng chọn <b>từ cần ôn</b> và <b>thời điểm ôn</b> qua ví dụ mô phỏng.
               </div>
               <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
+                <BigCTA href="/dashboard-new/teaching-review" color="blue" size="lg">
+                  Thử ôn từ dạy học →
+                </BigCTA>
                 <BigCTA href="/dashboard-new/vocabulary" color="green" size="lg">
                   Mở kho từ vựng →
                 </BigCTA>

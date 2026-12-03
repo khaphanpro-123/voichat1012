@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { ObjectId } from "mongodb";
 import { authOptions } from "@/lib/authOptions";
 import getClientPromise from "@/lib/mongodb";
-import { isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
+import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
 
 const COLLECTION_DB = "viettalk"; // Same collection used by /api/vocabulary.
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
@@ -32,6 +32,8 @@ export async function GET(req: NextRequest) {
       id: word._id.toString(), word: word.word, meaning: word.meaning ?? "",
       example: word.example ?? "", level: word.level ?? "intermediate",
       timesReviewed: word.timesReviewed ?? 0,
+      teachingAlgorithm: isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : null,
+      task: buildTeachingTask(word),
     })) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return bad("Unable to load teaching review", 500);
@@ -54,21 +56,26 @@ export async function POST(req: NextRequest) {
     const key = { _id: new ObjectId(vocabularyId), userId };
     const word = await collection.findOne(key);
     if (!word) return bad("Vocabulary not found", 404);
-    const schedule = scheduleTeachingReview(word, algorithm, quality);
+    if (word.teachingAlgorithm !== undefined && word.teachingAlgorithm !== algorithm) {
+      return bad("This word already uses a different teaching algorithm", 409);
+    }
+    const task = buildTeachingTask(word); // client retrievalType is deliberately ignored
+    const schedule = scheduleTeachingReview(word, algorithm, quality, new Date(), task.type);
     const previousCount = word.timesReviewed;
     const result = await collection.updateOne({ ...key,
       timesReviewed: previousCount === undefined ? { $exists: false } : previousCount,
+      teachingAlgorithm: word.teachingAlgorithm === undefined ? { $exists: false } : word.teachingAlgorithm,
     }, { $set: {
       easeFactor: schedule.easeFactor, interval: schedule.interval,
       repetitions: schedule.repetitions, nextReviewDate: schedule.nextReviewDate,
       teachingAlgorithm: algorithm, teachingWeightsVersion: schedule.weights,
-      teachingHalfLife: schedule.halfLife, lastReviewedAt: new Date(),
+      teachingHalfLife: schedule.halfLife, lastTeachingRetrievalType: task.type, lastReviewedAt: new Date(),
       timesReviewed: (previousCount ?? 0) + 1,
       timesCorrect: (word.timesCorrect ?? 0) + (quality >= 3 ? 1 : 0),
       timesIncorrect: (word.timesIncorrect ?? 0) + (quality < 3 ? 1 : 0),
     } });
     if (result.matchedCount !== 1) return bad("Review changed; reload and retry", 409);
-    return NextResponse.json({ success: true, algorithm, nextReviewDate: schedule.nextReviewDate,
+    return NextResponse.json({ success: true, algorithm, retrievalType: task.type, nextReviewDate: schedule.nextReviewDate,
       intervalDays: schedule.interval, model: schedule.weights ? "fixed teaching prototype" : "SM-2 teaching" },
       { headers: { "Cache-Control": "private, no-store" } });
   } catch {

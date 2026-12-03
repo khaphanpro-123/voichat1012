@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import getClientPromise from "@/lib/mongodb";
 import { GET, POST } from "@/app/api/teaching-review/route";
-import { scheduleTeachingReview } from "@/lib/teachingScheduler";
+import { buildTeachingTask, scheduleTeachingReview } from "@/lib/teachingScheduler";
 
 const owner = "0123456789abcdef01234567";
 const wordId = "abcdef0123456789abcdef01";
@@ -48,6 +48,8 @@ describe("teaching-only scheduler API", () => {
     expect(update.$set.teachingAlgorithm).toBe("dart");
     expect(update.$set.teachingWeightsVersion).toBe("fixed-demo-v1");
     expect(update.$set.timesReviewed).toBe(1);
+    expect(update.$set.lastTeachingRetrievalType).toBe(0);
+    expect(filter.teachingAlgorithm).toEqual({ $exists: false });
   });
 
   it("does not update another owner's word", async () => {
@@ -56,12 +58,35 @@ describe("teaching-only scheduler API", () => {
     expect(updateOne).not.toHaveBeenCalled();
   });
 
+  it("locks each word to its first teaching algorithm", async () => {
+    findOne.mockResolvedValue({ _id: { toString: () => wordId }, word: "book", userId: owner,
+      teachingAlgorithm: "hlr", timesReviewed: 1, example: "I read a book." });
+    expect((await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "dart" }))).status).toBe(409);
+    expect(updateOne).not.toHaveBeenCalled();
+    const response = await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "hlr" }));
+    expect(response.status).toBe(200);
+    expect(updateOne.mock.calls[0][0].teachingAlgorithm).toBe("hlr");
+  });
+
+  it("ignores a client retrieval override and stores the server task type", async () => {
+    findOne.mockResolvedValue({ _id: { toString: () => wordId }, word: "book", userId: owner,
+      timesReviewed: 1, example: "I read a book." });
+    const response = await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "dart", retrievalType: 3 }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).retrievalType).toBe(1);
+    expect(updateOne.mock.calls[0][1].$set.lastTeachingRetrievalType).toBe(1);
+  });
+
   it("queries due words only for the session owner and returns no raw document", async () => {
-    const toArray = jest.fn().mockResolvedValue([{ _id: { toString: () => wordId }, word: "book", meaning: "sách", password: "do-not-return" }]);
+    const toArray = jest.fn().mockResolvedValue([{ _id: { toString: () => wordId }, word: "book", meaning: "sách", example: "I read a book.",
+      timesReviewed: 1, teachingAlgorithm: "dart", password: "do-not-return" }]);
     find.mockReturnValue({ sort: () => ({ limit: () => ({ toArray }) }) });
     const response = await GET(new NextRequest("https://example.test/api/teaching-review?userId=victim"));
     expect(find.mock.calls[0][0].userId).toBe(owner);
-    expect((await response.json()).words[0]).not.toHaveProperty("password");
+    const returned = (await response.json()).words[0];
+    expect(returned).not.toHaveProperty("password");
+    expect(returned.teachingAlgorithm).toBe("dart");
+    expect(returned.task.type).toBe(1);
   });
 
   it.each(["carts", "unknown", null, undefined])("rejects algorithm %s", async (algorithm) => {
@@ -86,14 +111,24 @@ describe("teaching-only scheduler API", () => {
     expect((await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "dart" }))).status).toBe(409);
   });
 
-  it("keeps HLR nested at alpha zero and reports the same timing for recognition flashcards", () => {
+  it("derives all four teaching task formats from server-held content and review count", () => {
+    const word = { word: "book", meaning: "sách", example: "I read a book." };
+    expect([0, 1, 2, 3].map((timesReviewed) => buildTeachingTask({ ...word, timesReviewed }).type)).toEqual([0, 1, 2, 3]);
+    expect(buildTeachingTask({ ...word, timesReviewed: 1 }).prompt).toContain("____");
+    expect(buildTeachingTask({ ...word, timesReviewed: 2 }).prompt).toContain("câu mới");
+    expect(buildTeachingTask({ ...word, timesReviewed: 3 }).prompt).toContain("Viết lại");
+    expect(buildTeachingTask({ word: "book", timesReviewed: 1 }).type).toBe(0);
+  });
+
+  it("keeps HLR nested at alpha zero and lets DART differ after a harder retrieval", () => {
     const word = { level: "intermediate", timesReviewed: 2, timesCorrect: 1 };
     const now = new Date("2026-12-03T00:00:00.000Z");
-    const hlr = scheduleTeachingReview(word, "hlr", 5, now);
-    const dart = scheduleTeachingReview(word, "dart", 5, now);
+    const hlr = scheduleTeachingReview(word, "hlr", 5, now, 2);
+    const dart = scheduleTeachingReview(word, "dart", 5, now, 2);
     expect(hlr.weights).toBe("fixed-demo-v1");
     expect(dart.weights).toBe("fixed-demo-v1");
-    expect(hlr.halfLife).toBeCloseTo(dart.halfLife!, 8); // flashcard d=0 ⇒ φ(0)=0
+    expect(dart.halfLife!).toBeGreaterThan(hlr.halfLife!);
+    expect(scheduleTeachingReview(word, "hlr", 5, now, 0).halfLife).toBeCloseTo(hlr.halfLife!, 8);
     expect(scheduleTeachingReview(word, "sm2", 5, now).weights).toBeNull();
   });
 });

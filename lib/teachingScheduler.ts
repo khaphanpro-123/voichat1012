@@ -1,5 +1,6 @@
 import { buildFeatureVector, dartSchedule, DEFAULT_DART_WEIGHTS } from "@/lib/dart";
 import { calculateNextReview } from "@/lib/spacedRepetition";
+import type { RetrievalType } from "@/lib/dart";
 
 export type TeachingAlgorithm = "sm2" | "hlr" | "dart";
 
@@ -15,11 +16,32 @@ export interface TeachingWordState {
   nextReviewDate?: Date | string;
   timesReviewed?: number;
   timesCorrect?: number;
+  word?: string;
+  meaning?: string;
+  example?: string;
+}
+
+export function buildTeachingTask(word: TeachingWordState): { type: RetrievalType; prompt: string; answerHint: string } {
+  const term = word.word?.trim() ?? "";
+  const example = word.example?.trim() ?? "";
+  const count = Math.max(0, Math.floor(word.timesReviewed ?? 0));
+  const step = count % 4;
+  if (step === 1 && term && example) {
+    const at = example.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+    if (at >= 0) return { type: 1, prompt: `Điền từ còn thiếu: ${example.slice(0, at)}____${example.slice(at + term.length)}`,
+      answerHint: `${term} — ${word.meaning ?? ""}` };
+  }
+  if (step === 2 && term && example) return { type: 2, prompt: `Tự viết một câu mới có từ “${term}”.`,
+    answerHint: `Câu tham khảo: ${example}` };
+  if (step === 3 && example) return { type: 3, prompt: `Viết lại câu sau theo cách khác nhưng giữ ý chính: ${example}`,
+    answerHint: `Từ gợi ý: ${term} — ${word.meaning ?? ""}` };
+  return { type: 0, prompt: `Bạn có nhớ nghĩa của “${term}” không?`, answerHint: word.meaning ?? "Chưa có nghĩa" };
 }
 
 // Teaching-only, fixed fallback coefficients. This is an engineering prototype,
 // not a fitted research model or evidence of improved learning.
-export function scheduleTeachingReview(word: TeachingWordState, algorithm: TeachingAlgorithm, quality: number, now = new Date()) {
+export function scheduleTeachingReview(word: TeachingWordState, algorithm: TeachingAlgorithm, quality: number,
+  now = new Date(), retrievalType: RetrievalType = buildTeachingTask(word).type) {
   if (!Number.isInteger(quality) || quality < 0 || quality > 5) throw new Error("Invalid quality");
   if (!isTeachingAlgorithm(algorithm)) throw new Error("Invalid algorithm");
   if (algorithm === "sm2") {
@@ -45,7 +67,7 @@ export function scheduleTeachingReview(word: TeachingWordState, algorithm: Teach
   const weights = algorithm === "hlr"
     ? { ...DEFAULT_DART_WEIGHTS, alpha: 0 }
     : DEFAULT_DART_WEIGHTS;
-  const estimate = dartSchedule(weights, features, 0); // flashcard recognition only
+  const estimate = dartSchedule(weights, features, retrievalType);
   if (!Number.isFinite(estimate.halfLife) || !Number.isFinite(estimate.intervalDays)) {
     throw new Error("Invalid schedule estimate");
   }

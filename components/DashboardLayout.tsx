@@ -43,6 +43,7 @@ const navItems = [
   { href: "/dashboard-new/image-learning", label: "Image Learning", icon: Camera },
   { href: "/dashboard-new/documents-simple", label: "Upload Document", icon: FileText },
   { href: "/dashboard-new/vocabulary", label: "Vocabulary", icon: BookOpen },
+  { href: "/dashboard-new/teaching-review", label: "Ôn từ dạy học", icon: Brain },
   { href: "/dashboard-new/survey", label: "Learning Survey", icon: ClipboardList },
   { href: "/dashboard-new/ablation-study", label: "Ablation Study", icon: FlaskConical },
   { href: "/dashboard-new/dart-lab", label: "DART/CARTS Lab", icon: Brain },
