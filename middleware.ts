@@ -4,12 +4,14 @@ import { isPaidAiApi, isPaidAiDisabled } from "@/lib/paidAiPolicy"
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const isAdminResearchApi = pathname === "/api/admin/research" || pathname.startsWith("/api/admin/research/")
 
   // Research and experimental scheduler endpoints are not part of the public
   // teaching product. They contain participant-level operations and model
   // administration, so production must fail closed unless an explicitly
   // approved, isolated research deployment enables them.
   const isResearchApi =
+    isAdminResearchApi ||
     pathname === "/api/research" || pathname.startsWith("/api/research/") ||
     pathname === "/api/context-transfer" || pathname.startsWith("/api/context-transfer/") ||
     pathname === "/api/retrieval-task" || pathname.startsWith("/api/retrieval-task/") ||
@@ -31,6 +33,13 @@ export async function middleware(request: NextRequest) {
 
   if (isPaidAiDisabled() && isPaidAiApi(pathname)) {
     return NextResponse.json({ success: false, message: "This API is unavailable in no-paid teaching mode" }, { status: 503 })
+  }
+
+  if (isAdminResearchApi) {
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+    if (!token) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 })
+    if (token.role !== "admin") return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 })
+    return NextResponse.next()
   }
 
   // Paid AI route checks apply to every API route. Other API routes retain

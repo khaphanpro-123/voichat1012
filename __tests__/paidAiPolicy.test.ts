@@ -43,7 +43,7 @@ describe("no-paid teaching deployment policy", () => {
     const root = path.join(process.cwd(), "app", "api");
     const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory() ? walk(path.join(dir, entry.name)) : entry.name === "route.ts" ? [path.join(dir, entry.name)] : []);
-    const aiSignature = /\bcallAI\s*\(|\bgetOpenAI\s*\(|\bnew\s+OpenAI\b|api\.openai\.com|api\.groq\.com|api\.cohere\.(?:com|ai)|generativelanguage\.googleapis\.com|from\s+["']@\/lib\/(?:aiProvider|openai|llmJudge|imagePromptGenerator|contextAnalyzer|flashcardExtractor|phraseExtractorAI|vocabularyExtractor|ingest|callAICached|contextTransferJudge|retrievalTaskGenerator)["']/;
+    const aiSignature = /\bcallAI\s*\(|\bgetOpenAI\s*\(|\bnew\s+OpenAI\b|api\.openai\.com|api\.groq\.com|api\.cohere\.(?:com|ai)|generativelanguage\.googleapis\.com|\/api\/(?:smart-chat|smart-image-search|ocr-extract)|from\s+["']@\/lib\/(?:aiProvider|openai|llmJudge|imagePromptGenerator|contextAnalyzer|flashcardExtractor|phraseExtractorAI|vocabularyExtractor|ingest|callAICached|contextTransferJudge|retrievalTaskGenerator)["']/;
     const discovered = walk(root).filter((file) => aiSignature.test(fs.readFileSync(file, "utf8")))
       .map((file) => "/api/" + path.relative(root, path.dirname(file)).replace(/\\/g, "/"));
     expect(discovered.filter((route) => !isPaidAiApi(route))).toEqual([]);
@@ -94,5 +94,36 @@ describe("no-paid teaching deployment policy", () => {
     expect(await middleware(request("/api/retrieval-task/generate", "POST"))).toMatchObject({ kind: "json", status: 404 });
     expect(await middleware(request("/api/context-transfer/judge", "POST"))).toMatchObject({ kind: "json", status: 404 });
     expect(await middleware(request("/dashboard-new/study"))).toMatchObject({ kind: "json", status: 404 });
+    expect(await middleware(request("/api/admin/research/overview"))).toMatchObject({ kind: "json", status: 404 });
+    expect(await middleware(request("/api/admin/research/judge", "POST"))).toMatchObject({ kind: "json", status: 404 });
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it.each(["/api/admin/research/overview", "/api/admin/research/judge"])("requires admin before %s handler can run", async (route) => {
+    delete process.env.PAID_AI_DISABLED;
+    process.env.DART_RESEARCH_ENABLED = "true";
+    const tokenMock = getToken as jest.Mock;
+    const researchHandler = jest.fn(); // represents overview DB read or judge LLM call
+    const dispatch = async () => {
+      const gate = await middleware(request(route));
+      if ((gate as any).kind === "next") researchHandler();
+      return gate;
+    };
+    tokenMock.mockResolvedValueOnce(null);
+    expect(await dispatch()).toMatchObject({ kind: "json", status: 401 });
+    tokenMock.mockResolvedValueOnce({ role: "user" });
+    expect(await dispatch()).toMatchObject({ kind: "json", status: 403 });
+    expect(researchHandler).not.toHaveBeenCalled();
+    tokenMock.mockResolvedValueOnce({ role: "admin" });
+    expect(await dispatch()).toMatchObject({ kind: "next" });
+    expect(researchHandler).toHaveBeenCalledTimes(1);
+    expect(tokenMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("blocks OCR backend and image-search test proxies in no-paid mode", async () => {
+    process.env.PAID_AI_DISABLED = "true";
+    for (const route of ["/api/ocr-extract", "/api/test-image-search"]) {
+      expect(await middleware(request(route, "POST"))).toMatchObject({ kind: "json", status: 503 });
+    }
   });
 });
