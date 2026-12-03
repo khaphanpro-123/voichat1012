@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/authOptions"
-import getClientPromise from "@/lib/mongodb"
+import getClientPromise, { getAppDbName } from "@/lib/mongodb"
 import apiCache from "@/lib/api-cache"
 import { rateLimit } from "@/lib/rate-limit"
 
@@ -58,8 +58,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const appDbName = getAppDbName()
     const client = await getClientPromise()
-    const db = client.db("viettalk")
+    const db = client.db(appDbName)
     const collection = db.collection("vocabulary")
 
     // Check if word already exists FOR THIS USER
@@ -160,12 +161,13 @@ export async function GET(request: NextRequest) {
     const source = searchParams.get("source")
 
     // Cache key per user+params — 30s TTL
-    const cacheKey = `vocab:${userId}:${limit}:${level || ""}:${source || ""}`
+    const appDbName = getAppDbName()
+    const cacheKey = `vocab:${appDbName}:${userId}:${limit}:${level || ""}:${source || ""}`
     const cached = apiCache.get(cacheKey) as any[] | null
     if (cached) return NextResponse.json(cached)
 
     const client = await getClientPromise()
-    const db = client.db("viettalk")
+    const db = client.db(appDbName)
     const collection = db.collection("vocabulary")
 
     const query: any = { userId }
@@ -219,8 +221,9 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
+    const appDbName = getAppDbName()
     const client = await getClientPromise()
-    const db = client.db("viettalk")
+    const db = client.db(appDbName)
     const collection = db.collection("vocabulary")
 
     const { ObjectId } = require("mongodb")

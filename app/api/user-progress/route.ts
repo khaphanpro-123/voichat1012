@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import getClientPromise from "@/lib/mongodb";
+import getClientPromise, { getAppDbName } from "@/lib/mongodb";
 import UserProgress from "@/app/models/UserProgress";
 import LearningSession from "@/app/models/LearningSession";
 import apiCache from "@/lib/api-cache";
@@ -57,16 +57,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: "userId required" }, { status: 400 });
     }
 
+    const appDbName = getAppDbName();
     await connectDB();
     
     // Cache for 60s — progress doesn't change every second
-    const cacheKey = `progress:${userId}`
+    const cacheKey = `progress:${appDbName}:${userId}`
     const cached = apiCache.get<any>(cacheKey)
     if (cached) return NextResponse.json({ success: true, progress: cached })
 
-    // Query the same DB/collection that /api/vocabulary uses (MongoClient → viettalk)
+    // Query the same DB/collection that /api/vocabulary uses.
     const mongoClient = await getClientPromise();
-    const db = mongoClient.db("viettalk");
+    const db = mongoClient.db(appDbName);
     
     // Run all queries in parallel for speed
     const results = await Promise.all([
@@ -142,6 +143,7 @@ export async function GET(req: NextRequest) {
 // POST - Update user progress (FIRE-AND-FORGET - returns immediately)
 export async function POST(req: NextRequest) {
   try {
+    getAppDbName(); // Fail closed before queueing work if Preview DB is missing.
     const { userId, activity, studyTime = 0 } = await req.json();
     
     if (!userId || !activity) {
@@ -168,6 +170,7 @@ export async function POST(req: NextRequest) {
 // PUT - Add common mistake (FIRE-AND-FORGET)
 export async function PUT(req: NextRequest) {
   try {
+    getAppDbName(); // Fail closed before queueing work if Preview DB is missing.
     const { userId, mistake } = await req.json();
     
     if (!userId || !mistake) {

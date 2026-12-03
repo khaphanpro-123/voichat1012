@@ -1,6 +1,6 @@
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/authOptions", () => ({ authOptions: {} }));
-jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: jest.fn(), getAppDbName: () => process.env.MONGO_DB ?? "viettalk" }));
 
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
@@ -21,7 +21,9 @@ const post = (body: unknown) => new NextRequest("https://example.test/api/teachi
 });
 
 describe("teaching-only scheduler API", () => {
+  const priorDbName = process.env.MONGO_DB;
   beforeEach(() => {
+    delete process.env.MONGO_DB;
     jest.clearAllMocks();
     session.mockResolvedValue({ user: { id: owner } });
     client.mockResolvedValue({ db });
@@ -29,6 +31,16 @@ describe("teaching-only scheduler API", () => {
       word: "book", meaning: "sách", level: "beginner", timesReviewed: 0, timesCorrect: 0 });
     updateOne.mockResolvedValue({ matchedCount: 1 });
     find.mockReturnValue({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) });
+  });
+  afterAll(() => {
+    if (priorDbName === undefined) delete process.env.MONGO_DB;
+    else process.env.MONGO_DB = priorDbName;
+  });
+
+  it("uses the isolated Preview database when MONGO_DB is set", async () => {
+    process.env.MONGO_DB = "classroom_preview";
+    expect((await GET(new NextRequest("https://example.test/api/teaching-review"))).status).toBe(200);
+    expect(db).toHaveBeenCalledWith("classroom_preview");
   });
 
   it("rejects guests before database access", async () => {

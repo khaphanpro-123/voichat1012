@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { ObjectId } from "mongodb";
 import { authOptions } from "@/lib/authOptions";
-import getClientPromise from "@/lib/mongodb";
+import getClientPromise, { getAppDbName } from "@/lib/mongodb";
 import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
 
-const COLLECTION_DB = "viettalk"; // Same collection used by /api/vocabulary.
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
 
 async function ownerId(): Promise<string | null> {
@@ -22,7 +21,7 @@ export async function GET(req: NextRequest) {
     const limitText = params.get("limit") ?? "20";
     if (!/^\d+$/.test(limitText) || Number(limitText) < 1 || Number(limitText) > 50) return bad("Invalid limit");
     const client = await getClientPromise();
-    const collection = client.db(COLLECTION_DB).collection("vocabulary");
+    const collection = client.db(getAppDbName()).collection("vocabulary");
     const now = new Date();
     const words = await collection.find({ userId, isLearned: { $ne: true }, $or: [
       { nextReviewDate: { $lte: now } },
@@ -52,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 0 || quality > 5) return bad("Invalid quality");
     if (!isTeachingAlgorithm(algorithm)) return bad("Invalid teaching algorithm");
     const client = await getClientPromise();
-    const collection = client.db(COLLECTION_DB).collection("vocabulary");
+    const collection = client.db(getAppDbName()).collection("vocabulary");
     const key = { _id: new ObjectId(vocabularyId), userId };
     const word = await collection.findOne(key);
     if (!word) return bad("Vocabulary not found", 404);

@@ -19,6 +19,18 @@ const globalWithMongo = global as typeof globalThis & {
   _mongoClientPromise?: Promise<MongoClient>;
 };
 
+// Use the same database name as the Mongoose connection for the teaching core.
+// A missing Preview value must not silently select the production default.
+export function getAppDbName(): string {
+  const configured = process.env.MONGO_DB;
+  if (configured === undefined) {
+    if (process.env.VERCEL_ENV === "preview") throw new Error("MONGO_DB is required for Preview");
+    return "viettalk";
+  }
+  if (!/^[A-Za-z0-9_-]{1,63}$/.test(configured)) throw new Error("Invalid MONGO_DB name");
+  return configured;
+}
+
 function getClientPromise(): Promise<MongoClient> {
   const uri = process.env.MONGO_URI;
   if (!uri) {
