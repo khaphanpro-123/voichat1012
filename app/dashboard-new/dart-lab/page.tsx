@@ -3,7 +3,7 @@
 /**
  * DART Lab — Landing feature page (D-012, 2026-08-09).
  *
- * Không còn là scientific demo. Trả lời đúng 6 câu hỏi user:
+ * Engineering demo only: no participant data, no study results, no API call.
  *   1. DART là gì? tác dụng? cách dùng?
  *   2. Thực hành thế nào? bộ dữ liệu?
  *   3. Quản lý việc học? pivot ở đâu?
@@ -102,7 +102,6 @@ function IconFire({ color }: { color: string }) {
 
 export default function DartLabPage() {
   const [expert, setExpert] = useState(false);
-  const [demoWord, setDemoWord] = useState("resilient");
   const [demoResult, setDemoResult] = useState<null | { halfLife: number; nextTask: string; nextIn: number }>(null);
 
   // Very simple client-side "demo" — just formula-driven visualisation, no API call
@@ -124,6 +123,10 @@ export default function DartLabPage() {
     <DashboardLayout>
       <div className="max-w-3xl mx-auto p-6 space-y-10">
 
+        <div role="status" className="rounded-2xl p-4 font-semibold" style={{ background: C.yellowLight, color: C.grayText, border: `2px solid ${C.yellowDark}` }}>
+          MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh, kết quả nghiên cứu hay lịch DART đang áp dụng. Nút bên dưới mở kho từ vựng hiện có.
+        </div>
+
         {/* ── 1. HERO — DART là gì + tác dụng + CTA duy nhất ────────────────── */}
         <section className="rounded-3xl p-8"
                  style={{ background: `linear-gradient(135deg, ${C.blueLight}, ${C.greenLight})`,
@@ -135,11 +138,11 @@ export default function DartLabPage() {
                 Học từ vựng thông minh với <span style={{ color: C.blueDark }}>DART</span>
               </div>
               <div className="text-base md:text-lg mt-2" style={{ color: C.grayText, opacity: 0.85 }}>
-                App sẽ tự chọn <b>từ nào cần ôn</b> và <b>khi nào ôn</b> — bạn chỉ cần mở máy khi có thông báo.
+                Xem ý tưởng chọn <b>từ cần ôn</b> và <b>thời điểm ôn</b> qua ví dụ mô phỏng.
               </div>
               <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
                 <BigCTA href="/dashboard-new/vocabulary" color="green" size="lg">
-                  Bắt đầu học ngay →
+                  Mở kho từ vựng →
                 </BigCTA>
                 <BigCTA href="#demo" color="white" size="lg">
                   Thử demo trước
@@ -162,14 +165,14 @@ export default function DartLabPage() {
           </div>
           <div className="grid md:grid-cols-3 gap-4">
             {[
-              { icon: <IconBrain color={C.blueDark} />, title: "Nhớ lâu hơn 2×",
-                body: "Ôn đúng lúc trí nhớ sắp mờ. Không sớm quá (phí giờ), không muộn quá (quên hẳn).",
+              { icon: <IconBrain color={C.blueDark} />, title: "Dự kiến lúc cần ôn",
+                body: "Mô hình thử ước tính thời điểm ôn; hiệu quả học tập chưa được kiểm chứng ở đây.",
                 color: C.blueLight, border: C.blue },
               { icon: <IconClock color={C.greenDark} />, title: "Không phí giờ",
-                body: "Từ nào bạn đã thuộc chắc, DART giãn ra hàng tuần. Chỉ show từ đang mờ dần.",
+                body: "Ý tưởng là giãn lịch cho từ đã thuộc và ưu tiên từ cần luyện thêm.",
                 color: C.greenLight, border: C.green },
               { icon: <IconTarget color={C.yellowDark} />, title: "Bài vừa sức",
-                body: "Từ dễ → MCQ. Từ đã quen → cho viết cả câu. Không dồn bài khó khi bạn chưa sẵn sàng.",
+                body: "Bản mô phỏng minh họa nhiều dạng bài, từ trắc nghiệm đến viết câu.",
                 color: C.yellowLight, border: C.yellow },
             ].map((c, i) => (
               <div key={i} className="rounded-3xl p-5"
@@ -195,9 +198,9 @@ export default function DartLabPage() {
               { n: 1, icon: <IconUpload color="white" />, iconBg: C.blue,
                 title: "Thêm từ", body: "Upload tài liệu (PDF, ảnh) hoặc gõ tay. App tự trích từ mới." },
               { n: 2, icon: <IconPencil color="white" />, iconBg: C.yellow,
-                title: "Làm bài", body: "Mỗi ngày ~10 phút. App chọn sẵn từ nào cần ôn, dạng bài phù hợp." },
+                title: "Làm bài", body: "Bạn có thể xem từ vựng và luyện tập hiện có; lịch DART trên trang này chỉ là mô phỏng." },
               { n: 3, icon: <IconBrain color="white" />, iconBg: C.green,
-                title: "DART tự lên lịch", body: "Bạn làm xong → DART tính khi nào cần ôn lại. Không phải nhớ." },
+                title: "Xem ý tưởng DART", body: "Bản minh họa tính thử lịch ôn, không lưu kết quả học." },
             ].map((s, i) => (
               <div key={i} className="rounded-2xl p-4 flex items-center gap-4"
                    style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
@@ -221,18 +224,14 @@ export default function DartLabPage() {
           <div className="flex items-start gap-4 mb-4">
             <Mascot size={80} mood="think" />
             <div>
-              <div className="font-black text-xl" style={{ color: C.grayText }}>Thử ngay: DART sẽ chọn gì cho bạn?</div>
+              <div className="font-black text-xl" style={{ color: C.grayText }}>Ví dụ lịch ôn mô phỏng</div>
               <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.75 }}>
-                Nhập 1 từ tiếng Anh bạn đang học → xem app quyết định lịch ôn.
+                Bấm để xem kết quả từ tham số giả định cố định; không dùng dữ liệu của bạn.
               </div>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
-            <input value={demoWord} onChange={(e) => setDemoWord(e.target.value)}
-                   placeholder="ví dụ: resilient"
-                   className="flex-1 rounded-2xl px-5 py-4 text-lg font-medium"
-                   style={{ background: "white", border: `2px solid ${C.yellowDark}` }} />
-            <BigCTA onClick={runQuickDemo} color="yellow" size="lg">Xem DART chọn</BigCTA>
+            <BigCTA onClick={runQuickDemo} color="yellow" size="lg">Tính lại ví dụ</BigCTA>
           </div>
           {demoResult && (
             <div className="grid grid-cols-3 gap-3 mt-5">
@@ -242,7 +241,7 @@ export default function DartLabPage() {
                   {demoResult.nextIn.toFixed(1)}<span className="text-base"> ngày</span>
                 </div>
                 <div className="text-xs mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-                  App sẽ nhắc bạn khi tới hạn
+                  Giá trị mô phỏng, không có lời nhắc thật
                 </div>
               </div>
               <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.yellow}` }}>
@@ -251,7 +250,7 @@ export default function DartLabPage() {
                   {demoResult.nextTask}
                 </div>
                 <div className="text-xs mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-                  Vừa sức, không dồn khó
+                  Dạng bài minh họa
                 </div>
               </div>
               <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.green}` }}>
@@ -260,7 +259,7 @@ export default function DartLabPage() {
                   {demoResult.halfLife.toFixed(1)}<span className="text-base"> ngày</span>
                 </div>
                 <div className="text-xs mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-                  App dự đoán trí nhớ mờ dần
+                  Ước tính từ tham số giả định
                 </div>
               </div>
             </div>
@@ -271,10 +270,10 @@ export default function DartLabPage() {
         <section>
           <div className="text-center mb-6">
             <div className="text-2xl font-black" style={{ color: C.grayText }}>
-              Hằng ngày bạn thấy gì?
+              Bản phác thảo giao diện
             </div>
             <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-              Đây là màn chính khi mở app. Không cần vào lab này nữa.
+              MỌI SỐ LIỆU BÊN DƯỚI ĐỀU MÔ PHỎNG, không phải tiến độ của bạn.
             </div>
           </div>
           <div className="rounded-3xl p-6" style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
@@ -297,7 +296,7 @@ export default function DartLabPage() {
             </div>
             <div className="rounded-2xl p-4 mb-4" style={{ background: C.grayLight }}>
               <div className="text-xs font-bold uppercase mb-2" style={{ color: C.grayText, opacity: 0.7 }}>
-                Kế hoạch tuần này (do DART tự lên)
+                Kế hoạch tuần minh họa — dữ liệu mô phỏng
               </div>
               <div className="space-y-2">
                 {[
@@ -322,7 +321,7 @@ export default function DartLabPage() {
             </div>
             <div className="text-center">
               <BigCTA href="/dashboard-new/vocabulary" color="green" size="lg">
-                Đến màn học của tôi →
+                Mở kho từ vựng →
               </BigCTA>
             </div>
           </div>
@@ -333,14 +332,14 @@ export default function DartLabPage() {
           <div className="text-center mb-6">
             <div className="text-2xl font-black" style={{ color: C.grayText }}>Con số nào tôi cần nhìn?</div>
             <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-              Chỉ 3 con số. Còn lại DART lo.
+              Ba chỉ số minh họa, không lấy từ tài khoản của bạn.
             </div>
           </div>
           <div className="space-y-3">
             {[
-              { label: "Đến hạn hôm nay", meaning: "Số từ DART bảo bạn nên ôn hôm nay. Ôn hết → xong.", color: C.red, badge: "12" },
-              { label: "Streak (chuỗi ngày)", meaning: "Số ngày liên tiếp bạn ôn. Đứt streak = DART sẽ dồn từ đến hạn nhiều hơn hôm sau.", color: C.yellow, badge: "7" },
-              { label: "Đã thuộc", meaning: "Số từ đã ôn ổn định (nửa đời > 30 ngày). App khoe thành tích.", color: C.green, badge: "184" },
+              { label: "Đến hạn hôm nay", meaning: "Ví dụ số từ đến hạn ôn trong một giao diện dự kiến.", color: C.red, badge: "12" },
+              { label: "Streak (chuỗi ngày)", meaning: "Ví dụ số ngày liên tiếp đã luyện tập.", color: C.yellow, badge: "7" },
+              { label: "Đã thuộc", meaning: "Ví dụ số từ đã được đánh dấu thuộc; không phải kết quả nghiên cứu.", color: C.green, badge: "184" },
             ].map((m, i) => (
               <div key={i} className="rounded-2xl p-4 flex items-center gap-4"
                    style={{ background: "white", border: `2px solid ${m.color}` }}>
@@ -356,7 +355,7 @@ export default function DartLabPage() {
             ))}
           </div>
           <div className="mt-4 text-center text-sm" style={{ color: C.grayText, opacity: 0.7 }}>
-            Không cần nhìn α, θ, half-life. Đó là việc của DART.
+            Các chỉ số này chưa được nối với dữ liệu DART thực tế.
           </div>
         </section>
 
@@ -369,11 +368,11 @@ export default function DartLabPage() {
             Sẵn sàng thử?
           </div>
           <div className="text-sm mt-2" style={{ color: C.grayText, opacity: 0.8 }}>
-            5 phút setup, sau đó chỉ cần 10 phút mỗi ngày.
+            Trang này chỉ giới thiệu ý tưởng DART; nút dưới mở kho từ vựng và bài luyện tập hiện có.
           </div>
           <div className="mt-6">
             <BigCTA href="/dashboard-new/vocabulary" color="green" size="xl">
-              Bắt đầu học ngay →
+              Mở kho từ vựng →
             </BigCTA>
           </div>
         </section>
@@ -387,8 +386,8 @@ export default function DartLabPage() {
               <li>• DART = <b>Difficulty-Aware half-life Regression</b> — mở rộng HLR (Settles &amp; Meeder 2016) bằng tham số α cho độ khó retrieval.</li>
               <li>• Feature vector 6 chiều: [bias, CEFR, tần suất từ, độ chính xác của HV, số lần ôn, điểm chấm câu gần nhất] — điểm chấm câu thêm 2026-08-09 (Amendment #A-002).</li>
               <li>• Công thức: h = 2<sup>θ·x</sup> · exp(α · φ(d)); φ ∈ {"{0, 0.33, 0.66, 1.0}"} cho 4 dạng retrieval.</li>
-              <li>• Nghiên cứu RCT 3 nhóm (SM-2 / HLR / DART), n≈65/nhóm, 8 tuần. Chi tiết: <code>research/PAPER_DRAFT_v1.md</code>, <code>docs/DECISIONS.md</code>.</li>
-              <li>• Cluster-bootstrap LRT cho H₀:α=0 (Amendment #A-001, đã ký 2026-08-07).</li>
+              <li>• Kế hoạch nghiên cứu dự kiến so sánh SM-2 / HLR / DART; chưa có tuyển người tham gia hay kết quả được xác minh tại đây.</li>
+              <li>• Phương pháp phân tích dự kiến cần được thẩm định trước khi thu thập dữ liệu nghiên cứu.</li>
             </ul>
           </section>
         )}
