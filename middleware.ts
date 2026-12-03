@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
+import { isPaidAiApi, isPaidAiDisabled } from "@/lib/paidAiPolicy"
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -9,7 +10,11 @@ export async function middleware(request: NextRequest) {
   // administration, so production must fail closed unless an explicitly
   // approved, isolated research deployment enables them.
   const isResearchApi =
-    pathname === "/api/research" || pathname.startsWith("/api/research/")
+    pathname === "/api/research" || pathname.startsWith("/api/research/") ||
+    pathname === "/api/context-transfer" || pathname.startsWith("/api/context-transfer/") ||
+    pathname === "/api/retrieval-task" || pathname.startsWith("/api/retrieval-task/") ||
+    pathname === "/api/experiment" || pathname.startsWith("/api/experiment/") ||
+    pathname === "/api/learner-survey" || pathname.startsWith("/api/learner-survey/")
   const isExperimentalSchedulerApi =
     pathname === "/api/dart" || pathname.startsWith("/api/dart/") ||
     pathname === "/api/carts" || pathname.startsWith("/api/carts/")
@@ -22,6 +27,16 @@ export async function middleware(request: NextRequest) {
     process.env.DART_RESEARCH_ENABLED !== "true"
   ) {
     return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+
+  if (isPaidAiDisabled() && isPaidAiApi(pathname)) {
+    return NextResponse.json({ success: false, message: "This API is unavailable in no-paid teaching mode" }, { status: 503 })
+  }
+
+  // Paid AI route checks apply to every API route. Other API routes retain
+  // their existing handler behavior and need no page-token redirect logic.
+  if (pathname.startsWith("/api/") && !isResearchApi && !isExperimentalSchedulerApi) {
+    return NextResponse.next()
   }
 
   // Get NextAuth token
@@ -68,6 +83,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/api/research/:path*",
     "/api/dart/:path*",
     "/api/carts/:path*",

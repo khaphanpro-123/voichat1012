@@ -14,6 +14,7 @@
 // analytics can attribute cost properly.
 
 import { callAI } from "@/lib/aiProvider";
+import { isPaidAiDisabled } from "@/lib/paidAiPolicy";
 import { computeCacheKey, getCached, setCached, type CacheDeps, type CacheKeyInput } from "@/lib/aiCache";
 
 export interface CallAICachedInput extends CacheKeyInput {
@@ -48,6 +49,7 @@ export async function callAICached(
   input: CallAICachedInput,
   deps?: CallAICachedDeps,
 ): Promise<CallAICachedResult> {
+  if (isPaidAiDisabled()) throw new Error("PAID_AI_DISABLED");
   const cacheKey = computeCacheKey(input);
   const llm = deps?.llmCall ?? callAI;
 

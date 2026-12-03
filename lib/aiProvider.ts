@@ -1,4 +1,6 @@
 
+import { isPaidAiDisabled } from "@/lib/paidAiPolicy";
+
 const OPENAI_MODELS = [
   "gpt-4o-mini",
   "gpt-4o",
@@ -232,6 +234,9 @@ export async function callAI(
   keys: AIKeys,
   config: AIConfig = {}
 ): Promise<AIResponse> {
+  // Background jobs and internal calls do not pass through middleware.
+  // Stop before selecting or contacting any external provider.
+  if (isPaidAiDisabled()) throw new Error("PAID_AI_DISABLED");
   const { preferProvider = "auto" } = config;
   const { openaiKey, groqKey, cohereKey } = keys;
 
