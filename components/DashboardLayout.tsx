@@ -56,6 +56,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const logoutDialogRef = useRef<HTMLDivElement>(null);
   const cancelLogoutRef = useRef<HTMLButtonElement>(null);
   const logoutReturnFocusRef = useRef<HTMLElement | null>(null);
+  const logoutFromMobileRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -137,7 +138,9 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
   useEffect(() => {
     const handleResize = () => {
-      setIsLargeScreen(window.innerWidth >= 1024);
+      const large = window.innerWidth >= 1024;
+      setIsLargeScreen(large);
+      if (large) setIsSidebarOpen(false);
     };
     handleResize();
     window.addEventListener("resize", handleResize);
@@ -195,7 +198,9 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const userAvatar = session?.user?.image;
 
   const handleLogout = () => {
+    logoutFromMobileRef.current = isSidebarOpen && !isLargeScreen;
     logoutReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (logoutFromMobileRef.current) setIsSidebarOpen(false);
     setShowLogoutModal(true);
   };
 
@@ -205,7 +210,11 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
   const cancelLogout = () => {
     setShowLogoutModal(false);
-    requestAnimationFrame(() => logoutReturnFocusRef.current?.focus());
+    requestAnimationFrame(() => {
+      if (logoutFromMobileRef.current) menuButtonRef.current?.focus();
+      else logoutReturnFocusRef.current?.focus();
+      logoutFromMobileRef.current = false;
+    });
   };
 
   return (
