@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useState, useEffect } from "react";
+import { ReactNode, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
@@ -34,23 +34,24 @@ interface DashboardLayoutProps {
 }
 
 const navItems = [
-  { href: "/dashboard-new", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard-new/chat", label: "Voice Chat", icon: MessageCircle },
-  { href: "/dashboard-new/ai-chat", label: "AI Assistant", icon: Bot },
-  { href: "/dashboard-new/pronunciation", label: "Pronunciation", icon: Mic2 },
-  { href: "/dashboard-new/writing-practice", label: "Writing Practice", icon: PenLine },
-  { href: "/dashboard-new/listening", label: "Listening", icon: Headphones },
-  { href: "/dashboard-new/image-learning", label: "Image Learning", icon: Camera },
-  { href: "/dashboard-new/documents-simple", label: "Upload Document", icon: FileText },
-  { href: "/dashboard-new/vocabulary", label: "Vocabulary", icon: BookOpen },
+  { href: "/dashboard-new", label: "Tổng quan", icon: LayoutDashboard },
+  { href: "/dashboard-new/chat", label: "Luyện hội thoại", icon: MessageCircle },
+  { href: "/dashboard-new/ai-chat", label: "Trợ lý AI", icon: Bot },
+  { href: "/dashboard-new/pronunciation", label: "Luyện phát âm", icon: Mic2 },
+  { href: "/dashboard-new/writing-practice", label: "Luyện viết", icon: PenLine },
+  { href: "/dashboard-new/listening", label: "Luyện nghe", icon: Headphones },
+  { href: "/dashboard-new/image-learning", label: "Học qua hình ảnh", icon: Camera },
+  { href: "/dashboard-new/documents-simple", label: "Tài liệu học tập", icon: FileText },
+  { href: "/dashboard-new/vocabulary", label: "Kho từ vựng", icon: BookOpen },
   { href: "/dashboard-new/teaching-review", label: "Ôn từ dạy học", icon: Brain },
-  { href: "/dashboard-new/survey", label: "Learning Survey", icon: ClipboardList },
-  { href: "/dashboard-new/ablation-study", label: "Ablation Study", icon: FlaskConical },
-  { href: "/dashboard-new/dart-lab", label: "DART/CARTS Lab", icon: Brain },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard-new/survey", label: "Khảo sát học tập", icon: ClipboardList },
+  { href: "/dashboard-new/ablation-study", label: "Mô phỏng phân tích", icon: FlaskConical },
+  { href: "/dashboard-new/dart-lab", label: "Mô phỏng DART/CARTS", icon: Brain },
+  { href: "/settings", label: "Cài đặt", icon: Settings },
 ];
 
 export default function DashboardLayout({ children, userLevel = "Beginner" }: DashboardLayoutProps) {
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const { data: session } = useSession();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -60,6 +61,22 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isLargeScreen, setIsLargeScreen] = useState(true);
+  const isTeachingRealm = pathname === "/dashboard-new/teaching-review";
+  const visibleNavItems = isTeachingRealm
+    ? navItems.filter((item) => ["/dashboard-new", "/dashboard-new/vocabulary", "/dashboard-new/teaching-review", "/settings"].includes(item.href))
+    : navItems;
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsSidebarOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [isSidebarOpen]);
 
   useEffect(() => {
     const loadProgress = async () => {
@@ -153,7 +170,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   };
 
   return (
-    <div className="flex h-screen bg-amber-50">
+    <div className="vt-page flex h-screen">
       {/* Logout Confirmation Modal */}
       <AnimatePresence>
         {showLogoutModal && (
@@ -175,22 +192,22 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
                 <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-4">
                   <AlertTriangle className="w-8 h-8 text-orange-500" />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Confirm logout</h3>
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Xác nhận đăng xuất</h3>
                 <p className="text-gray-600 mb-6">
-                  Your learning session will end. Are you sure you want to log out?
+                  Phiên học hiện tại sẽ kết thúc. Bạn có chắc muốn đăng xuất?
                 </p>
                 <div className="flex gap-3 w-full">
                   <button
                     onClick={cancelLogout}
                     className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 transition"
                   >
-                    Go back
+                    Quay lại
                   </button>
                   <button
                     onClick={confirmLogout}
                     className="flex-1 px-4 py-3 bg-red-500 text-white font-medium rounded-xl hover:bg-red-600 transition"
                   >
-                    Log out
+                    Đăng xuất
                   </button>
                 </div>
               </div>
@@ -201,18 +218,23 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
       {/* Mobile Menu Button */}
       <button
+        ref={menuButtonRef}
+        type="button"
+        aria-label={isSidebarOpen ? "Đóng menu học tập" : "Mở menu học tập"}
+        aria-expanded={isSidebarOpen}
+        aria-controls="vt-mobile-sidebar"
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white rounded-lg shadow-lg hover:shadow-xl active:scale-95 transition border border-gray-200"
+        className="lg:hidden fixed top-3 left-3 z-50 flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d9e3ee] bg-white text-[#14243f] shadow-sm"
       >
         {isSidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
       </button>
 
       {/* Sidebar */}
       {isLargeScreen ? (
-        <aside className="w-64 bg-white border-r border-gray-200 flex flex-col h-full">
+        <aside className="hidden w-64 flex-col border-r border-[#d9e3ee] bg-white lg:flex lg:h-full">
           <SidebarContent
             level={level}
-            navItems={navItems}
+            navItems={visibleNavItems}
             pathname={pathname}
             isAdmin={isAdmin}
             unreadCount={unreadCount}
@@ -224,16 +246,11 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
             handleLogout={handleLogout}
           />
         </aside>
-      ) : (
-        <motion.aside
-          initial={false}
-          animate={{ x: isSidebarOpen ? 0 : -256 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col"
-        >
+      ) : isSidebarOpen ? (
+        <aside id="vt-mobile-sidebar" aria-label="Menu học tập" className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#d9e3ee] bg-white lg:hidden">
           <SidebarContent
             level={level}
-            navItems={navItems}
+            navItems={visibleNavItems}
             pathname={pathname}
             isAdmin={isAdmin}
             unreadCount={unreadCount}
@@ -245,8 +262,8 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
             handleLogout={handleLogout}
             onNavClick={() => setIsSidebarOpen(false)}
           />
-        </motion.aside>
-      )}
+        </aside>
+      ) : <div id="vt-mobile-sidebar" hidden />}
 
       {/* Overlay for mobile */}
       <AnimatePresence>
@@ -263,7 +280,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto pt-16 lg:pt-0">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -282,7 +299,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       />
 
       {/* Floating AI Chat */}
-      <FloatingAiChat />
+      {!isTeachingRealm && <FloatingAiChat />}
     </div>
   );
 }
@@ -325,13 +342,11 @@ function SidebarContent({
         transition={{ duration: 0.2 }}
         className="p-6 border-b border-gray-200"
       >
-        <Link href="/dashboard-new" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-teal-500 to-emerald-600 rounded-xl flex items-center justify-center">
-            <span className="text-2xl"></span>
-          </div>
+        <Link href="/dashboard-new" className="flex min-h-11 items-center gap-3 rounded-lg">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#304a84] text-white"><BookOpen size={20} aria-hidden="true" /></div>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">EnglishPal</h1>
-            <p className="text-xs text-gray-500">Level: {level}</p>
+            <h1 className="text-xl font-bold text-[#14243f]">VietTalk</h1>
+            <p className="text-xs text-[#52647b]">Trình độ: {level}</p>
           </div>
         </Link>
       </motion.div>
@@ -351,10 +366,10 @@ function SidebarContent({
               <Link
                 href={item.href}
                 onClick={onNavClick}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                className={`flex min-h-11 items-center gap-3 rounded-xl px-4 py-3 transition-colors ${
                   isActive
-                    ? "bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-lg"
-                    : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-[#304a84] text-white"
+                    : "text-[#263b57] hover:bg-[#edf4fb]"
                 }`}
               >
                 <motion.div
@@ -375,10 +390,10 @@ function SidebarContent({
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.2 }}
           onClick={() => setShowNotifications(!showNotifications)}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-gray-700 hover:bg-gray-100 relative"
+          className="relative flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-[#263b57] transition-colors hover:bg-[#edf4fb]"
         >
           <Bell className="w-5 h-5" />
-          <span className="font-medium">Notifications</span>
+          <span className="font-medium">Thông báo</span>
           {unreadCount > 0 && (
             <span className="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
               {unreadCount}
@@ -405,7 +420,7 @@ function SidebarContent({
                 }`}
               >
                 <Shield className="w-5 h-5" />
-                <span className="font-medium">Admin</span>
+                <span className="font-medium">Quản trị</span>
               </Link>
             </motion.div>
           </>
@@ -437,10 +452,10 @@ function SidebarContent({
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={handleLogout}
-          className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-2 text-sm text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm text-[#52647b] transition hover:bg-red-50 hover:text-red-700"
         >
           <LogOut className="w-4 h-4" />
-          <span>Log out</span>
+          <span>Đăng xuất</span>
         </motion.button>
       </motion.div>
     </>
