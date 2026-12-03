@@ -3,7 +3,7 @@ import { ReactNode, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   LayoutDashboard,
   MessageCircle,
@@ -52,6 +52,11 @@ const navItems = [
 
 export default function DashboardLayout({ children, userLevel = "Beginner" }: DashboardLayoutProps) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileSidebarRef = useRef<HTMLElement>(null);
+  const logoutDialogRef = useRef<HTMLDivElement>(null);
+  const cancelLogoutRef = useRef<HTMLButtonElement>(null);
+  const logoutReturnFocusRef = useRef<HTMLElement | null>(null);
+  const reduceMotion = useReducedMotion();
   const pathname = usePathname();
   const { data: session } = useSession();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -61,22 +66,54 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isLargeScreen, setIsLargeScreen] = useState(true);
+
+  const trapFocus = (event: KeyboardEvent, container: HTMLElement | null) => {
+    if (event.key !== "Tab" || !container) return;
+    const focusable = Array.from(container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter((element) => element.getClientRects().length > 0);
+    if (!focusable.length) { event.preventDefault(); container.focus(); return; }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  };
+
+  const closeMobileMenu = () => {
+    setIsSidebarOpen(false);
+    menuButtonRef.current?.focus();
+  };
   const isTeachingRealm = pathname === "/dashboard-new/teaching-review";
   const visibleNavItems = isTeachingRealm
     ? navItems.filter((item) => ["/dashboard-new", "/dashboard-new/vocabulary", "/dashboard-new/teaching-review", "/settings"].includes(item.href))
     : navItems;
 
   useEffect(() => {
-    if (!isSidebarOpen) return;
+    if (!isSidebarOpen || isLargeScreen || showLogoutModal) return;
+    mobileSidebarRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsSidebarOpen(false);
-        menuButtonRef.current?.focus();
+        closeMobileMenu();
       }
+      trapFocus(event, mobileSidebarRef.current);
     };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [isSidebarOpen]);
+  }, [isSidebarOpen, isLargeScreen, showLogoutModal]);
+
+  useEffect(() => {
+    if (!showLogoutModal) return;
+    cancelLogoutRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelLogout();
+      trapFocus(event, logoutDialogRef.current);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showLogoutModal]);
 
   useEffect(() => {
     const loadProgress = async () => {
@@ -158,6 +195,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const userAvatar = session?.user?.image;
 
   const handleLogout = () => {
+    logoutReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setShowLogoutModal(true);
   };
 
@@ -167,6 +205,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
   const cancelLogout = () => {
     setShowLogoutModal(false);
+    requestAnimationFrame(() => logoutReturnFocusRef.current?.focus());
   };
 
   return (
@@ -175,16 +214,24 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       <AnimatePresence>
         {showLogoutModal && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm"
             onClick={cancelLogout}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
+              ref={logoutDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vt-logout-title"
+              aria-describedby="vt-logout-description"
+              tabIndex={-1}
+              initial={reduceMotion ? false : { scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+              exit={reduceMotion ? undefined : { scale: 0.9, opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2 }}
               onClick={(e) => e.stopPropagation()}
               className="bg-white rounded-2xl shadow-2xl p-6 mx-4 max-w-sm w-full"
             >
@@ -192,18 +239,21 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
                 <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-4">
                   <AlertTriangle className="w-8 h-8 text-orange-500" />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">Xác nhận đăng xuất</h3>
-                <p className="text-gray-600 mb-6">
+                <h3 id="vt-logout-title" className="text-xl font-bold text-gray-900 mb-2">Xác nhận đăng xuất</h3>
+                <p id="vt-logout-description" className="text-gray-600 mb-6">
                   Phiên học hiện tại sẽ kết thúc. Bạn có chắc muốn đăng xuất?
                 </p>
                 <div className="flex gap-3 w-full">
                   <button
+                    ref={cancelLogoutRef}
+                    type="button"
                     onClick={cancelLogout}
                     className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 transition"
                   >
                     Quay lại
                   </button>
                   <button
+                    type="button"
                     onClick={confirmLogout}
                     className="flex-1 px-4 py-3 bg-red-500 text-white font-medium rounded-xl hover:bg-red-600 transition"
                   >
@@ -247,7 +297,12 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
           />
         </aside>
       ) : isSidebarOpen ? (
-        <aside id="vt-mobile-sidebar" aria-label="Menu học tập" className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#d9e3ee] bg-white lg:hidden">
+        <aside ref={mobileSidebarRef} id="vt-mobile-sidebar" role="dialog" aria-modal="true" aria-label="Menu học tập" tabIndex={-1} className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#d9e3ee] bg-white lg:hidden">
+          <div className="flex justify-end border-b border-[#d9e3ee] px-3 py-2">
+            <button type="button" onClick={closeMobileMenu} className="flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold text-[#304a84]">
+              <X size={18} aria-hidden="true" /> Đóng menu
+            </button>
+          </div>
           <SidebarContent
             level={level}
             navItems={visibleNavItems}
@@ -269,12 +324,12 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       <AnimatePresence>
         {isSidebarOpen && !isLargeScreen && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
             className="fixed inset-0 bg-black/20 backdrop-blur-sm z-30"
-            onClick={() => setIsSidebarOpen(false)}
+            onClick={closeMobileMenu}
           />
         )}
       </AnimatePresence>
@@ -282,10 +337,10 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       {/* Main Content */}
       <main className="min-w-0 flex-1 overflow-y-auto pt-16 lg:pt-0">
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          transition={{ duration: 0.3 }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+          transition={{ duration: reduceMotion ? 0 : 0.3 }}
         >
           {children}
         </motion.div>
@@ -333,13 +388,14 @@ function SidebarContent({
   handleLogout,
   onNavClick,
 }: SidebarContentProps) {
+  const reduceMotion = useReducedMotion();
   return (
     <>
       {/* Logo */}
       <motion.div
-        initial={{ opacity: 0, y: -10 }}
+        initial={reduceMotion ? false : { opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: reduceMotion ? 0 : 0.2 }}
         className="p-6 border-b border-gray-200"
       >
         <Link href="/dashboard-new" className="flex min-h-11 items-center gap-3 rounded-lg">
@@ -359,9 +415,9 @@ function SidebarContent({
           return (
             <motion.div
               key={item.href}
-              initial={{ opacity: 0, x: -20 }}
+              initial={reduceMotion ? false : { opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2 }}
             >
               <Link
                 href={item.href}
@@ -373,8 +429,8 @@ function SidebarContent({
                 }`}
               >
                 <motion.div
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.95 }}
+                  whileHover={reduceMotion ? undefined : { scale: 1.1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.95 }}
                 >
                   <item.icon className="w-5 h-5" />
                 </motion.div>
@@ -386,9 +442,9 @@ function SidebarContent({
 
         {/* Notifications Button */}
         <motion.button
-          initial={{ opacity: 0, x: -20 }}
+          initial={reduceMotion ? false : { opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: reduceMotion ? 0 : 0.2 }}
           onClick={() => setShowNotifications(!showNotifications)}
           className="relative flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-[#263b57] transition-colors hover:bg-[#edf4fb]"
         >
@@ -406,9 +462,9 @@ function SidebarContent({
           <>
             <div className="my-4 border-t border-gray-200" />
             <motion.div
-              initial={{ opacity: 0, x: -20 }}
+              initial={reduceMotion ? false : { opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: reduceMotion ? 0 : 0.2 }}
             >
               <Link
                 href="/admin"
@@ -429,9 +485,9 @@ function SidebarContent({
 
       {/* User Info */}
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: reduceMotion ? 0 : 0.2 }}
         className="p-4 border-t border-gray-200"
       >
         <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-xl">
@@ -449,8 +505,8 @@ function SidebarContent({
         </div>
         
         <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+          whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.98 }}
           onClick={handleLogout}
           className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm text-[#52647b] transition hover:bg-red-50 hover:text-red-700"
         >
