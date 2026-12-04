@@ -1,4 +1,4 @@
-const { validateScope, cleanup } = require("@/scripts/cleanup-preview-synthetic.cjs");
+const { validateScope, verifyPreviewHost, cleanup } = require("@/scripts/cleanup-preview-synthetic.cjs");
 const { ObjectId } = require("mongodb");
 
 const nonce = "a1b2c3d4";
@@ -13,6 +13,7 @@ function fakeDb() {
   let marker: any = null;
   const writes = jest.fn();
   const db = {
+    databaseName: "classroom_preview",
     collection: (name: string) => {
       if (name === "users") return {
         find: () => ({ toArray: async () => [...users] }),
@@ -35,6 +36,15 @@ function fakeDb() {
 }
 
 describe("Preview synthetic cleanup scope", () => {
+  it("pins the exact ClassroomTest Atlas SRV hostname before connection", () => {
+    const env = { EXPECTED_MONGO_HOST: "classroomtest.abc123.mongodb.net",
+      MONGO_URI: "mongodb+srv://private:masked@classroomtest.abc123.mongodb.net/classroom_preview" };
+    expect(() => verifyPreviewHost(env)).not.toThrow();
+    expect(() => verifyPreviewHost({ ...env, MONGO_URI: "mongodb+srv://private:masked@other.abc123.mongodb.net/classroom_preview" })).toThrow("hostname does not match");
+    expect(() => verifyPreviewHost({ ...env, EXPECTED_MONGO_HOST: undefined })).toThrow("EXPECTED_MONGO_HOST");
+    expect(() => verifyPreviewHost({ ...env, MONGO_URI: "mongodb://private:masked@classroomtest.abc123.mongodb.net/classroom_preview" })).toThrow("Atlas SRV URI");
+  });
+
   it("refuses wrong environment, database, nonce, or confirmation", () => {
     expect(() => validateScope({ VERCEL_ENV: "production", MONGO_DB: "classroom_preview" }, nonce)).toThrow();
     expect(() => validateScope({ VERCEL_ENV: "preview", MONGO_DB: "viettalk" }, nonce)).toThrow();
@@ -48,8 +58,9 @@ describe("Preview synthetic cleanup scope", () => {
     expect(dry).toMatchObject({ mode: "dry-run", accountCount: 2, ownedCounts: { vocabulary: 1, userprogresses: 1 } });
     expect(writes).not.toHaveBeenCalled();
     const result = await cleanup(db, identities, true, nonce);
-    expect(result).toMatchObject({ mode: "verified", accountCount: 2, remainingAccounts: 0,
+    expect(result).toMatchObject({ mode: "database-cleared", accountCount: 2, remainingAccounts: 0,
       remainingCounts: { vocabulary: 0, userprogresses: 0 } });
+    expect(result.sessionRevocation).toBe("PENDING_PREVIEW_SECRET_ROTATION_AND_OLD_COOKIE_CHECK");
     expect(users).toHaveLength(0);
     expect((await cleanup(db, identities, true, nonce)).remainingAccounts).toBe(0);
   });
@@ -58,6 +69,21 @@ describe("Preview synthetic cleanup scope", () => {
     const { db, writes, users } = fakeDb();
     users[0].fullName = "Real person";
     await expect(cleanup(db, identities, true, nonce)).rejects.toThrow("identity mismatch");
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it("refuses duplicate qa-a even when total account count is two", async () => {
+    const { db, writes, users } = fakeDb();
+    users[1].email = users[0].email;
+    users[1].username = users[0].username;
+    await expect(cleanup(db, identities, true, nonce)).rejects.toThrow("identity mismatch");
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it("refuses a different database before reading or writing", async () => {
+    const { db, writes } = fakeDb();
+    db.databaseName = "viettalk";
+    await expect(cleanup(db, identities, true, nonce)).rejects.toThrow("database mismatch");
     expect(writes).not.toHaveBeenCalled();
   });
 
