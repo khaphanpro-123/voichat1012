@@ -54,7 +54,7 @@ describe("core teaching routes share the selected app database", () => {
     expect((await getVocabulary(new NextRequest("https://example.test/api/vocabulary"))).status).toBe(200);
     expect((await getProgress(new NextRequest("https://example.test/api/user-progress?userId=0123456789abcdef01234567"))).status).toBe(200);
     expect(db).toHaveBeenCalledWith(expected);
-    expect(db.mock.calls.every((call) => call[0] === expected)).toBe(true);
+    expect((db.mock.calls as unknown as Array<[string]>).every((call) => call[0] === expected)).toBe(true);
   });
 
   it("rejects guests and malformed session IDs before database, cache, or queue", async () => {

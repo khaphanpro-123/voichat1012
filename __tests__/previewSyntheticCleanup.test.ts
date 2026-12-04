@@ -88,8 +88,8 @@ describe("Preview synthetic cleanup scope", () => {
   });
 
   it("refuses owned data in an unreviewed collection before any write", async () => {
-    const { db, writes, records } = fakeDb();
-    records.set("unknown_app_data", [String((await db.collection("users").find().toArray())[0]._id)]);
+    const { db, writes, records, users } = fakeDb();
+    records.set("unknown_app_data", [String(users[0]._id)]);
     await expect(cleanup(db, identities, true, nonce)).rejects.toThrow("Unexpected owned records");
     expect(writes).not.toHaveBeenCalled();
   });
