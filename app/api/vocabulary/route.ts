@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/authOptions"
 import getClientPromise, { getAppDbName } from "@/lib/mongodb"
 import apiCache from "@/lib/api-cache"
 import { rateLimit } from "@/lib/rate-limit"
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard"
 
 // Save vocabulary item
 export async function POST(request: NextRequest) {
@@ -24,6 +25,8 @@ export async function POST(request: NextRequest) {
         { status: 401 }
       )
     }
+
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ error: "Account no longer active" }, { status: 401 })
 
     // Rate limit: 200 saves per minute per user.
     // Batched document uploads can sync 50-100 words in one flush; 60/min
@@ -157,6 +160,8 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ error: "Account no longer active" }, { status: 401 })
+
     const { searchParams } = new URL(request.url)
     const limit = parseInt(searchParams.get("limit") || "100")
     const level = searchParams.get("level")
@@ -212,6 +217,8 @@ export async function DELETE(request: NextRequest) {
         { status: 401 }
       )
     }
+
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ error: "Account no longer active" }, { status: 401 })
 
     const { searchParams } = new URL(request.url)
     const wordId = searchParams.get("id")

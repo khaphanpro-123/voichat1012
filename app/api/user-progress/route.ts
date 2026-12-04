@@ -8,6 +8,7 @@ import LearningSession from "@/app/models/LearningSession";
 import apiCache from "@/lib/api-cache";
 import { taskQueue, TASK_TYPES } from "@/lib/queue";
 import "@/lib/workers";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 
 // XP rewards for activities
 const XP_REWARDS = {
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
     if (requestedOwnerDiffers(req.nextUrl.searchParams.get("userId"), userId)) {
       return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
     }
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ success: false, message: "Account no longer active" }, { status: 401 });
 
     const appDbName = getAppDbName();
     await connectDB();
@@ -159,6 +161,7 @@ export async function POST(req: NextRequest) {
     if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
     const body = await req.json();
     if (requestedOwnerDiffers(body?.userId, userId)) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ success: false, message: "Account no longer active" }, { status: 401 });
     const { activity, studyTime = 0 } = body || {};
     if (!activity) return NextResponse.json({ success: false, message: "activity required" }, { status: 400 });
     getAppDbName(); // Fail closed before queueing work if Preview DB is missing.
@@ -187,6 +190,7 @@ export async function PUT(req: NextRequest) {
     if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
     const body = await req.json();
     if (requestedOwnerDiffers(body?.userId, userId)) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    if (!(await hasActivePreviewAccount(userId))) return NextResponse.json({ success: false, message: "Account no longer active" }, { status: 401 });
     const { mistake } = body || {};
     if (!mistake) return NextResponse.json({ success: false, message: "mistake required" }, { status: 400 });
     getAppDbName(); // Fail closed before queueing work if Preview DB is missing.

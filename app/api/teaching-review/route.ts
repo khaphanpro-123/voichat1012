@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { authOptions } from "@/lib/authOptions";
 import getClientPromise, { getAppDbName } from "@/lib/mongodb";
 import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
 
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   try {
     const userId = await ownerId();
     if (!userId) return bad("Please sign in", 401);
+    if (!(await hasActivePreviewAccount(userId))) return bad("Account no longer active", 401);
     const params = req.nextUrl.searchParams;
     const limitText = params.get("limit") ?? "20";
     if (!/^\d+$/.test(limitText) || Number(limitText) < 1 || Number(limitText) > 50) return bad("Invalid limit");
@@ -43,6 +45,7 @@ export async function POST(req: NextRequest) {
   try {
     const userId = await ownerId();
     if (!userId) return bad("Please sign in", 401);
+    if (!(await hasActivePreviewAccount(userId))) return bad("Account no longer active", 401);
     let body: unknown;
     try { body = await req.json(); } catch { return bad("Invalid JSON"); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return bad("Invalid request");

@@ -6,6 +6,7 @@ jest.mock("@/lib/api-cache", () => ({ __esModule: true, default: { get: jest.fn(
 jest.mock("@/lib/rate-limit", () => ({ rateLimit: jest.fn(() => ({ allowed: true })) }));
 jest.mock("@/lib/queue", () => ({ taskQueue: { fireAndForget: jest.fn() }, TASK_TYPES: { TRACK_PROGRESS: "track" } }));
 jest.mock("@/lib/workers", () => ({}));
+jest.mock("@/lib/previewAccountGuard", () => ({ hasActivePreviewAccount: jest.fn(async () => true) }));
 jest.mock("@/app/models/UserProgress", () => ({ __esModule: true, default: { findOne: jest.fn(() => ({ lean: async () => ({ totalXp: 0, activities: {} }) })) } }));
 jest.mock("@/app/models/LearningSession", () => ({ __esModule: true, default: { countDocuments: jest.fn(async () => 0) } }));
 
@@ -15,6 +16,7 @@ import getClientPromise from "@/lib/mongodb";
 import { connectDB } from "@/lib/db";
 import apiCache from "@/lib/api-cache";
 import { taskQueue } from "@/lib/queue";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 import { GET as getVocabulary, POST as saveVocabulary, DELETE as deleteVocabulary } from "@/app/api/vocabulary/route";
 import { GET as getProgress, POST as postProgress, PUT as putProgress } from "@/app/api/user-progress/route";
 
@@ -38,6 +40,7 @@ describe("core teaching routes share the selected app database", () => {
     jest.clearAllMocks();
     (getServerSession as jest.Mock).mockResolvedValue({ user: { id: owner } });
     (getClientPromise as jest.Mock).mockResolvedValue({ db });
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(true);
   });
   afterAll(() => {
     if (original === undefined) delete process.env.MONGO_DB;
@@ -62,6 +65,18 @@ describe("core teaching routes share the selected app database", () => {
       expect((await putProgress(jsonRequest("PUT", "/api/user-progress", { mistake: "test" }))).status).toBe(401);
     }
     expect(connectDB).not.toHaveBeenCalled();
+    expect(getClientPromise).not.toHaveBeenCalled();
+    expect(apiCache.get).not.toHaveBeenCalled();
+    expect(taskQueue.fireAndForget).not.toHaveBeenCalled();
+  });
+
+  it("rejects a revoked Preview account before cache, database, or queue", async () => {
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(false);
+    expect((await getVocabulary(new NextRequest("https://example.test/api/vocabulary"))).status).toBe(401);
+    expect((await saveVocabulary(jsonRequest("POST", "/api/vocabulary", { word: "book" }))).status).toBe(401);
+    expect((await getProgress(new NextRequest("https://example.test/api/user-progress"))).status).toBe(401);
+    expect((await postProgress(jsonRequest("POST", "/api/user-progress", { activity: "vocabularyLearned" }))).status).toBe(401);
+    expect((await putProgress(jsonRequest("PUT", "/api/user-progress", { mistake: "test" }))).status).toBe(401);
     expect(getClientPromise).not.toHaveBeenCalled();
     expect(apiCache.get).not.toHaveBeenCalled();
     expect(taskQueue.fireAndForget).not.toHaveBeenCalled();

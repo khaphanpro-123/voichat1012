@@ -1,10 +1,12 @@
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/authOptions", () => ({ authOptions: {} }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: jest.fn(), getAppDbName: () => process.env.MONGO_DB ?? "viettalk" }));
+jest.mock("@/lib/previewAccountGuard", () => ({ hasActivePreviewAccount: jest.fn(async () => true) }));
 
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import getClientPromise from "@/lib/mongodb";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 import { GET, POST } from "@/app/api/teaching-review/route";
 import { buildTeachingTask, scheduleTeachingReview } from "@/lib/teachingScheduler";
 
@@ -27,6 +29,7 @@ describe("teaching-only scheduler API", () => {
     jest.clearAllMocks();
     session.mockResolvedValue({ user: { id: owner } });
     client.mockResolvedValue({ db });
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(true);
     findOne.mockResolvedValue({ _id: { toString: () => wordId }, userId: owner,
       word: "book", meaning: "sách", level: "beginner", timesReviewed: 0, timesCorrect: 0 });
     updateOne.mockResolvedValue({ matchedCount: 1 });
@@ -45,6 +48,13 @@ describe("teaching-only scheduler API", () => {
 
   it("rejects guests before database access", async () => {
     session.mockResolvedValue(null);
+    expect((await GET(new NextRequest("https://example.test/api/teaching-review"))).status).toBe(401);
+    expect((await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "sm2" }))).status).toBe(401);
+    expect(client).not.toHaveBeenCalled();
+  });
+
+  it("rejects a revoked Preview account before vocabulary reads or writes", async () => {
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(false);
     expect((await GET(new NextRequest("https://example.test/api/teaching-review"))).status).toBe(401);
     expect((await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "sm2" }))).status).toBe(401);
     expect(client).not.toHaveBeenCalled();

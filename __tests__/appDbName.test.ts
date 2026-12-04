@@ -32,5 +32,7 @@ describe("app database name resolver", () => {
       process.env.MONGO_DB = invalid;
       expect(getAppDbName).toThrow("Invalid MONGO_DB name");
     }
+    process.env.MONGO_DB = "viettalk";
+    expect(getAppDbName).toThrow("Preview requires MONGO_DB=classroom_preview");
   });
 });

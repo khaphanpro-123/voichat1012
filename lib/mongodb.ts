@@ -28,6 +28,9 @@ export function getAppDbName(): string {
     return "viettalk";
   }
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(configured)) throw new Error("Invalid MONGO_DB name");
+  if (process.env.VERCEL_ENV === "preview" && configured !== "classroom_preview") {
+    throw new Error("Preview requires MONGO_DB=classroom_preview");
+  }
   return configured;
 }
 
