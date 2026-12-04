@@ -71,7 +71,7 @@ function BigCTA({ href, onClick, children, color = "green", size = "lg" }: any) 
   };
   const p = palette[color];
   const sz = size === "xl" ? "text-xl px-10 py-5" : size === "lg" ? "text-lg px-8 py-4" : "text-base px-6 py-3";
-  const cls = `${sz} font-bold uppercase tracking-wide rounded-2xl transition-all active:translate-y-1 active:shadow-none inline-block text-center`;
+  const cls = `${sz} inline-flex min-h-11 max-w-full items-center justify-center rounded-2xl text-center font-bold uppercase tracking-wide transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 motion-reduce:transform-none motion-reduce:transition-none active:translate-y-1 active:shadow-none`;
   const style = { background: p.bg, color: p.text, boxShadow: `0 4px 0 ${p.shadow}`, border: `2px solid ${p.shadow}` } as React.CSSProperties;
   if (href) return <Link href={href} className={cls} style={style}>{children}</Link>;
   return <button onClick={onClick} className={cls} style={style}>{children}</button>;
@@ -121,7 +121,7 @@ export default function DartLabPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl mx-auto p-6 space-y-10">
+      <div className="mx-auto max-w-3xl min-w-0 space-y-10 px-4 py-6 sm:p-6">
 
         <div role="status" className="rounded-2xl p-4 font-semibold" style={{ background: C.yellowLight, color: C.grayText, border: `2px solid ${C.yellowDark}` }}>
           MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh hay kết quả nghiên cứu. Trang ôn từ dạy học có quy tắc thử nghiệm riêng và không tạo dữ liệu nghiên cứu.
@@ -153,10 +153,10 @@ export default function DartLabPage() {
               </div>
             </div>
           </div>
-          <label className="flex items-center gap-2 text-xs mt-6 justify-center md:justify-start cursor-pointer"
-                 style={{ color: C.grayText, opacity: 0.6 }}>
+          <label className="mt-6 flex min-h-11 cursor-pointer items-center justify-center gap-3 text-sm md:justify-start"
+                 style={{ color: C.grayText }}>
             <input type="checkbox" checked={expert} onChange={(e) => setExpert(e.target.checked)}
-                   className="w-3.5 h-3.5" />
+                   className="h-5 w-5" />
             Chế độ chuyên gia (hiện chi tiết thuật toán)
           </label>
         </section>
@@ -171,7 +171,7 @@ export default function DartLabPage() {
               { icon: <IconBrain color={C.blueDark} />, title: "Dự kiến lúc cần ôn",
                 body: "Mô hình thử ước tính thời điểm ôn; hiệu quả học tập chưa được kiểm chứng ở đây.",
                 color: C.blueLight, border: C.blue },
-              { icon: <IconClock color={C.greenDark} />, title: "Không phí giờ",
+              { icon: <IconClock color={C.greenDark} />, title: "Ưu tiên giờ ôn",
                 body: "Ý tưởng là giãn lịch cho từ đã thuộc và ưu tiên từ cần luyện thêm.",
                 color: C.greenLight, border: C.green },
               { icon: <IconTarget color={C.yellowDark} />, title: "Bài vừa sức",
@@ -237,7 +237,7 @@ export default function DartLabPage() {
             <BigCTA onClick={runQuickDemo} color="yellow" size="lg">Tính lại ví dụ</BigCTA>
           </div>
           {demoResult && (
-            <div className="grid grid-cols-3 gap-3 mt-5">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.blue}` }}>
                 <div className="text-xs uppercase font-bold" style={{ color: C.blueDark }}>Ôn lại sau</div>
                 <div className="text-3xl font-black mt-1" style={{ color: C.blueDark }}>
@@ -280,7 +280,7 @@ export default function DartLabPage() {
             </div>
           </div>
           <div className="rounded-3xl p-6" style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
-            <div className="grid grid-cols-3 gap-3 mb-5">
+            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl p-4 text-center" style={{ background: C.redLight, border: `2px solid ${C.red}` }}>
                 <div className="text-xs uppercase font-bold" style={{ color: C.redDark }}>Đến hạn ôn</div>
                 <div className="text-4xl font-black mt-1" style={{ color: C.redDark }}>12</div>
