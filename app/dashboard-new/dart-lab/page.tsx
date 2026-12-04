@@ -103,6 +103,7 @@ function IconFire({ color }: { color: string }) {
 export default function DartLabPage() {
   const [expert, setExpert] = useState(false);
   const [demoResult, setDemoResult] = useState<null | { halfLife: number; nextTask: string; nextIn: number }>(null);
+  const [demoRunCount, setDemoRunCount] = useState(0);
 
   // Very simple client-side "demo" — just formula-driven visualisation, no API call
   function runQuickDemo() {
@@ -115,6 +116,7 @@ export default function DartLabPage() {
     const tasks = ["Trắc nghiệm", "Điền chỗ trống", "Đặt câu", "Viết đoạn văn"];
     const d = halfLife < 2 ? 0 : halfLife < 7 ? 1 : halfLife < 30 ? 2 : 3;
     setDemoResult({ halfLife, nextTask: tasks[d], nextIn });
+    setDemoRunCount((count) => count + 1);
   }
 
   useEffect(() => { runQuickDemo(); }, []);
@@ -236,6 +238,9 @@ export default function DartLabPage() {
           <div className="flex flex-col sm:flex-row gap-3">
             <BigCTA onClick={runQuickDemo} color="yellow" size="lg">Tính lại ví dụ</BigCTA>
           </div>
+          <p role="status" aria-live="polite" className="sr-only">
+            {demoResult && `Ví dụ mô phỏng lần ${demoRunCount}: ôn lại sau ${demoResult.nextIn.toFixed(1)} ngày; bài kế tiếp ${demoResult.nextTask}; nửa đời ghi nhớ ${demoResult.halfLife.toFixed(1)} ngày.`}
+          </p>
           {demoResult && (
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.blue}` }}>
