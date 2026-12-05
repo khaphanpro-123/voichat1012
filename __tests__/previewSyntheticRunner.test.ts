@@ -1,4 +1,5 @@
-const { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules, exerciseTeachingReview,
+const { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules, resolveTeachingQaRules,
+  qaOutcomeIsComplete, exerciseTeachingReview, exerciseTeachingPair,
   bootstrapProtection, makeSession, runWithCleanup } = require("@/scripts/run-preview-synthetic-qa.cjs");
 
 describe("Preview synthetic QA runner", () => {
@@ -20,14 +21,30 @@ describe("Preview synthetic QA runner", () => {
       { ...teachingRules, items: teachingRules.items.slice(0, 1) },
       { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], wordId: teachingRules.items[0].wordId }] },
       { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], senseId: "real-sense" }] },
+      { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], medium: "text" }] },
     ]) expect(() => validateTeachingQaRules(JSON.stringify(altered))).toThrow();
+  });
+
+  it("fails closed when teaching QA is required but rules or its evidence are missing", () => {
+    expect(() => resolveTeachingQaRules({ QA_REQUIRE_TEACHING: "true" })).toThrow();
+    expect(() => resolveTeachingQaRules({ QA_REQUIRE_TEACHING: "tru",
+      QA_TEACHING_RULES_JSON: JSON.stringify(teachingRules) })).toThrow();
+    expect(resolveTeachingQaRules({ QA_REQUIRE_TEACHING: "true",
+      QA_TEACHING_RULES_JSON: JSON.stringify(teachingRules) })).toEqual(teachingRules);
+    expect(resolveTeachingQaRules({})).toBeNull(); // Backward-compatible core-only QA.
+    const outcome = { qa: "passed", cleanup: "database_cleared", oldCookieCoreAccess: "denied",
+      teaching: "not_run", oldCookieTeachingAccess: "not_applicable" };
+    expect(qaOutcomeIsComplete(outcome, false)).toBe(true);
+    expect(qaOutcomeIsComplete(outcome, true)).toBe(false);
+    expect(qaOutcomeIsComplete({ ...outcome, teaching: "passed" }, true)).toBe(false);
+    expect(qaOutcomeIsComplete({ ...outcome, teaching: "passed", oldCookieTeachingAccess: "denied" }, true)).toBe(true);
   });
 
   it("checks one issued receipt, owner isolation, answer, and 409 replay", async () => {
     const receiptId = "333333333333333333333333";
     const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
       mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
-        receiptId, selectedContent: { senseId: teachingRules.items[0].senseId },
+        receiptId, task: { type: 0 }, medium: "text", selectedContent: { senseId: teachingRules.items[0].senseId },
         ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
     } }).mockResolvedValueOnce({ status: 200, body: { success: true, retrievalType: 0 } })
       .mockResolvedValueOnce({ status: 409, body: { success: false } }) };
@@ -44,13 +61,52 @@ describe("Preview synthetic QA runner", () => {
     const receiptId = "333333333333333333333333";
     const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
       mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
-        receiptId, selectedContent: { senseId: teachingRules.items[0].senseId },
+        receiptId, task: { type: 0 }, medium: "text", selectedContent: { senseId: teachingRules.items[0].senseId },
         ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
     } }).mockResolvedValueOnce({ status: 409, body: { message: "Teacher rules changed; reload the card" } }) };
     const other = { json: jest.fn().mockResolvedValue({ status: 409, body: {} }) };
     await expect(exerciseTeachingReview(owner, other, teachingRules.items[0].wordId,
       teachingRules.items[0], teachingRules)).rejects.toThrow("Unexpected Preview response");
     expect(owner.json).toHaveBeenCalledTimes(2);
+  });
+
+  it("exercises both owners and persists the text and text_audio receipts separately", async () => {
+    const ids = ["aaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbb"];
+    const receipts = ["333333333333333333333333", "444444444444444444444444"];
+    const used = [false, false];
+    const sessions = ids.map((_id, actor) => ({ json: jest.fn(async (path: string, init?: any) => {
+      if (path.startsWith("/api/teaching-review?")) return { status: 200, body: {
+        mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[actor].wordId,
+          receiptId: receipts[actor], task: { type: teachingRules.items[actor].taskFormat },
+          medium: teachingRules.items[actor].medium,
+          selectedContent: { senseId: teachingRules.items[actor].senseId },
+          ruleVersions: { selection: teachingRules.selectionRuleVersion,
+            presentation: teachingRules.presentationRuleVersion } }],
+      } };
+      const body = JSON.parse(init.body);
+      const owner = teachingRules.items.findIndex((rule: any) => rule.wordId === body.vocabularyId);
+      if (owner !== actor || used[actor]) return { status: 409, body: {} };
+      used[actor] = true;
+      return { status: 200, body: { success: true, retrievalType: teachingRules.items[actor].taskFormat } };
+    }) }));
+    const collection = (name: string) => name === "teaching_exposures" ? {
+      findOne: async (query: any) => {
+        const index = receipts.indexOf(String(query._id));
+        return index < 0 ? null : { status: "answered", response: { quality: 3, audioPlayedReportedByClient: false },
+          issuedAt: new Date(), answeredAt: new Date(), taskFormat: teachingRules.items[index].taskFormat,
+          selectedMedium: teachingRules.items[index].medium,
+          selectedContent: { senseId: teachingRules.items[index].senseId },
+          ruleVersions: { selection: teachingRules.selectionRuleVersion,
+            presentation: teachingRules.presentationRuleVersion } };
+      }, countDocuments: async () => 1,
+    } : { countDocuments: async () => 1 };
+    const stages: string[] = [];
+    await exerciseTeachingPair(sessions, teachingRules, { collection } as any, ids,
+      (stage: string) => stages.push(stage));
+    expect(stages).toEqual(["teaching_receipt_answer_replay_0", "teaching_receipt_answer_replay_1"]);
+    expect(used).toEqual([true, true]);
+    expect(sessions[0].json).toHaveBeenCalledTimes(4); // own GET/answer/replay, cross-owner denial.
+    expect(sessions[1].json).toHaveBeenCalledTimes(4);
   });
   it("pins an exact non-production HTTPS deployment origin", () => {
     const env = { QA_PREVIEW_URL: "https://voichat1012-qa123.vercel.app/",

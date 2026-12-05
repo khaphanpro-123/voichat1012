@@ -93,10 +93,30 @@ function validateTeachingQaRules(raw) {
         typeof item.contextText !== "string" || !item.contextText.trim() ||
         typeof item.promptVersion !== "string" || !item.promptVersion.startsWith("synthetic-qa-") ||
         ![0, 1, 2, 3].includes(item.taskFormat) || !["text", "text_audio"].includes(item.medium)) ||
+      config.items[0].taskFormat !== 0 || config.items[0].medium !== "text" ||
+      config.items[1].taskFormat !== 1 || config.items[1].medium !== "text_audio" ||
       config.items[0].wordId.toLowerCase() === config.items[1].wordId.toLowerCase()) {
     throw new Error("Teaching QA requires exactly two isolated synthetic rules");
   }
   return config;
+}
+
+function resolveTeachingQaRules(env) {
+  if (env.QA_REQUIRE_TEACHING !== undefined && !["true", "false"].includes(env.QA_REQUIRE_TEACHING)) {
+    throw new Error("QA_REQUIRE_TEACHING must be true or false");
+  }
+  const rules = validateTeachingQaRules(env.QA_TEACHING_RULES_JSON);
+  if (env.QA_REQUIRE_TEACHING === "true" && !rules) {
+    throw new Error("Required synthetic teaching QA rules are missing");
+  }
+  return rules;
+}
+
+function qaOutcomeIsComplete(summary, requireTeaching) {
+  return summary.qa === "passed" && summary.cleanup === "database_cleared" &&
+    summary.oldCookieCoreAccess === "denied" &&
+    (!requireTeaching || (summary.teaching === "passed" && summary.oldCookieTeachingAccess === "denied")) &&
+    (summary.teaching === "not_run" || summary.oldCookieTeachingAccess === "denied");
 }
 
 async function exerciseTeachingReview(session, otherSession, wordId, rule, config) {
@@ -105,6 +125,7 @@ async function exerciseTeachingReview(session, otherSession, wordId, rule, confi
   assertResult(issued, 200, (body) => body?.mode === "preview-three-decisions-test-only" &&
     body.words?.length === 1 && body.words[0].id === wordId &&
     /^[a-fA-F0-9]{24}$/.test(body.words[0].receiptId || "") &&
+    body.words[0].task?.type === rule.taskFormat && body.words[0].medium === rule.medium &&
     body.words[0].selectedContent?.senseId === rule.senseId &&
     body.words[0].ruleVersions?.selection === config.selectionRuleVersion &&
     body.words[0].ruleVersions?.presentation === config.presentationRuleVersion);
@@ -119,6 +140,30 @@ async function exerciseTeachingReview(session, otherSession, wordId, rule, confi
   assertResult(await answer(session), 200, (body) => body?.success && body.retrievalType === rule.taskFormat);
   assertResult(await answer(session), 409); // Receipt replay must not increment review count.
   return receiptId;
+}
+
+async function exerciseTeachingPair(sessions, teachingRules, db, ids, setStage) {
+  for (let index = 0; index < 2; index++) {
+    setStage(`teaching_receipt_answer_replay_${index}`);
+    const rule = teachingRules.items[index];
+    const receiptId = await exerciseTeachingReview(sessions[index], sessions[1 - index],
+      rule.wordId, rule, teachingRules);
+    const persisted = await db.collection("teaching_exposures").findOne({
+      _id: new ObjectId(receiptId), userId: ids[index],
+    });
+    if (persisted?.status !== "answered" || persisted.response?.quality !== 3 ||
+        persisted.response?.audioPlayedReportedByClient !== false ||
+        !(persisted.issuedAt instanceof Date) || !(persisted.answeredAt instanceof Date) ||
+        persisted.taskFormat !== rule.taskFormat || persisted.selectedMedium !== rule.medium ||
+        persisted.selectedContent?.senseId !== rule.senseId ||
+        persisted.ruleVersions?.selection !== teachingRules.selectionRuleVersion ||
+        persisted.ruleVersions?.presentation !== teachingRules.presentationRuleVersion ||
+        await db.collection("teaching_exposures").countDocuments({ userId: ids[index] }) !== 1 ||
+        await db.collection("vocabulary").countDocuments({ _id: new ObjectId(rule.wordId),
+          userId: ids[index], timesReviewed: 1 }) !== 1) {
+      throw new Error("Teaching receipt persistence mismatch");
+    }
+  }
 }
 
 async function login(session, base, email, password, expectedId) {
@@ -204,23 +249,7 @@ async function scenario({ base, sharePath, db, identities, passwords, setStage, 
     assertResult(await post(sessions[0], wordIds[0], 3, key), 200,
       (body) => body?.success && body.idempotent === true && body.vocabulary?.timesReviewed === 2);
     if (teachingRules) {
-      setStage("teaching_receipt_and_replay");
-      const receiptId = await exerciseTeachingReview(sessions[0], sessions[1],
-        teachingRules.items[0].wordId, teachingRules.items[0], teachingRules);
-      const persisted = await db.collection("teaching_exposures").findOne({
-        _id: new ObjectId(receiptId), userId: ids[0],
-      });
-      if (persisted?.status !== "answered" || persisted?.response?.quality !== 3 ||
-          !(persisted.issuedAt instanceof Date) || !(persisted.answeredAt instanceof Date) ||
-          persisted.taskFormat !== teachingRules.items[0].taskFormat ||
-          persisted.selectedMedium !== teachingRules.items[0].medium ||
-          persisted?.selectedContent?.senseId !== teachingRules.items[0].senseId ||
-          persisted?.ruleVersions?.selection !== teachingRules.selectionRuleVersion ||
-          await db.collection("teaching_exposures").countDocuments({ userId: ids[0] }) !== 1 ||
-          await db.collection("vocabulary").countDocuments({ _id: new ObjectId(teachingRules.items[0].wordId),
-            userId: ids[0], timesReviewed: 1 }) !== 1) {
-        throw new Error("Teaching receipt persistence mismatch");
-      }
+      await exerciseTeachingPair(sessions, teachingRules, db, ids, setStage);
     }
     return sessions;
   } catch (error) {
@@ -262,7 +291,7 @@ async function main() {
     verifyPreviewHost(process.env);
     const base = validatePreviewUrl(process.env);
     const sharePath = validatePreviewShareUrl(process.env, base);
-    const teachingRules = validateTeachingQaRules(process.env.QA_TEACHING_RULES_JSON);
+    const teachingRules = resolveTeachingQaRules(process.env);
     if (teachingRules && teachingRules.items.some((item) => item.taskFormat === 1 &&
         !item.contextText.toLowerCase().includes("synthetic"))) {
       throw new Error("Synthetic cloze rule must contain its seeded word");
@@ -297,12 +326,11 @@ async function main() {
   finally {
     if (client) try { await client.close(); } catch { /* No secret-bearing error output. */ }
     console.log(JSON.stringify(summary));
-    if (summary.qa !== "passed" || summary.cleanup !== "database_cleared" ||
-        summary.oldCookieCoreAccess !== "denied" ||
-        (summary.teaching !== "not_run" && summary.oldCookieTeachingAccess !== "denied")) process.exitCode = 1;
+    if (!qaOutcomeIsComplete(summary, process.env.QA_REQUIRE_TEACHING === "true")) process.exitCode = 1;
   }
 }
 
 if (require.main === module) main();
 module.exports = { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules,
-  exerciseTeachingReview, bootstrapProtection, makeSession, runWithCleanup, scenario };
+  resolveTeachingQaRules, qaOutcomeIsComplete, exerciseTeachingReview, exerciseTeachingPair,
+  bootstrapProtection, makeSession, runWithCleanup, scenario };
