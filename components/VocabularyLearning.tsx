@@ -69,6 +69,8 @@ export default function VocabularyLearning() {
   });
   const [loading, setLoading] = useState(true);
   const [reviewMode, setReviewMode] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState('');
+  const [needsRefresh, setNeedsRefresh] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [sessionStats, setSessionStats] = useState({
@@ -98,28 +100,43 @@ export default function VocabularyLearning() {
     }
   };
 
-  const fetchDueVocabularies = async () => {
+  const fetchDueVocabularies = async (): Promise<boolean> => {
     try {
       const response = await fetch('/api/vocabulary-review?userId=anonymous&limit=20&includeNew=true');
       const data = await response.json();
       
-      if (data.success) {
+      if (response.ok && data.success && Array.isArray(data.vocabularies)) {
         setDueVocabularies(data.vocabularies);
-        if (data.vocabularies.length > 0) {
-          setCurrentVocab(data.vocabularies[0]);
-        }
+        setCurrentVocab(data.vocabularies[0] ?? null);
+        setCurrentIndex(0);
+        return true;
       }
+      return false;
     } catch (error) {
       console.error('Error fetching due vocabularies:', error);
+      return false;
+    }
+  };
+
+  const reloadAfterConflict = async () => {
+    setReviewMode(false);
+    setNeedsRefresh(true);
+    setReviewNotice('Thẻ ôn đã thay đổi. Đang tải lại danh sách...');
+    if (await fetchDueVocabularies()) {
+      setNeedsRefresh(false);
+      setReviewNotice('Danh sách đã cập nhật. Bạn có thể bắt đầu lại.');
+    } else {
+      setReviewNotice('Chưa tải lại được danh sách. Hãy thử lại trước khi tiếp tục ôn.');
     }
   };
 
   const startReviewSession = () => {
+    if (needsRefresh) return;
     if (dueVocabularies.length === 0) {
       fetchDueVocabularies();
       return;
     }
-    
+    setReviewNotice('');
     setReviewMode(true);
     setCurrentIndex(0);
     setCurrentVocab(dueVocabularies[0]);
@@ -128,7 +145,7 @@ export default function VocabularyLearning() {
   };
 
   const submitReview = async (quality: number) => {
-    if (!currentVocab || reviewBusyRef.current) return;
+    if (!currentVocab || reviewBusyRef.current || needsRefresh) return;
     reviewBusyRef.current = true;
 
     try {
@@ -143,8 +160,13 @@ export default function VocabularyLearning() {
         })
       });
 
+      if (response.status === 409) {
+        await reloadAfterConflict();
+        return;
+      }
       const data = await response.json();
-      if (data.success) {
+      if (response.ok && data.success) {
+        setReviewNotice('');
         setDueVocabularies(prev => prev.map(item => item._id === currentVocab._id
           ? { ...item, timesReviewed: data.vocabulary?.timesReviewed ?? (item.timesReviewed ?? 0) + (data.idempotent ? 0 : 1) } : item));
         // Update session stats
@@ -167,9 +189,12 @@ export default function VocabularyLearning() {
           fetchVocabularies(); // Refresh stats
           fetchDueVocabularies(); // Refresh due list
         }
+      } else {
+        setReviewNotice('Chưa lưu được lượt ôn. Vui lòng thử lại.');
       }
     } catch (error) {
       console.error('Error submitting review:', error);
+      setReviewNotice('Chưa lưu được lượt ôn. Vui lòng thử lại.');
     } finally {
       reviewBusyRef.current = false;
     }
@@ -229,6 +254,13 @@ export default function VocabularyLearning() {
             Hệ thống học từ vựng với thuật toán Spaced Repetition
           </p>
         </div>
+
+        {reviewNotice && (
+          <div role="alert" className="mb-6 rounded-xl bg-amber-50 p-4 text-amber-950">
+            {reviewNotice}
+            {needsRefresh && <button type="button" onClick={reloadAfterConflict} className="ml-4 rounded-lg bg-blue-600 px-4 py-2 text-white">Tải lại danh sách</button>}
+          </div>
+        )}
 
         {/* Stats Dashboard */}
         <div className="grid md:grid-cols-4 gap-6 mb-8">
@@ -402,7 +434,7 @@ export default function VocabularyLearning() {
               <div className="grid md:grid-cols-2 gap-6">
                 <button
                   onClick={startReviewSession}
-                  disabled={stats.due === 0}
+                  disabled={needsRefresh || dueVocabularies.length === 0}
                   className="p-6 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-2xl hover:shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="flex items-center justify-between mb-4">

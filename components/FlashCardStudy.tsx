@@ -46,6 +46,8 @@ export default function FlashCardStudy() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [studyMode, setStudyMode] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState('');
+  const [needsRefresh, setNeedsRefresh] = useState(false);
   const [stats, setStats] = useState<StudyStats>({
     total: 0,
     studied: 0,
@@ -58,20 +60,34 @@ export default function FlashCardStudy() {
     fetchDueVocabularies();
   }, []);
 
-  const fetchDueVocabularies = async () => {
+  const fetchDueVocabularies = async (): Promise<boolean> => {
     try {
       setLoading(true);
       const response = await fetch('/api/vocabulary-review?userId=anonymous&limit=50&includeNew=true');
       const data = await response.json();
       
-      if (data.success && data.vocabularies.length > 0) {
-        setVocabularies(data.vocabularies);
-        setStats(prev => ({ ...prev, total: data.vocabularies.length }));
-      }
+      if (!response.ok || !data.success || !Array.isArray(data.vocabularies)) return false;
+      setVocabularies(data.vocabularies);
+      setStats(prev => ({ ...prev, total: data.vocabularies.length }));
+      setCurrentIndex(0);
+      return true;
     } catch (error) {
       console.error('Error fetching vocabularies:', error);
+      return false;
     } finally {
       setLoading(false);
+    }
+  };
+
+  const reloadAfterConflict = async () => {
+    setStudyMode(false);
+    setNeedsRefresh(true);
+    setReviewNotice('Thẻ ôn đã thay đổi. Đang tải lại danh sách...');
+    if (await fetchDueVocabularies()) {
+      setNeedsRefresh(false);
+      setReviewNotice('Danh sách đã cập nhật. Bạn có thể bắt đầu lại.');
+    } else {
+      setReviewNotice('Chưa tải lại được danh sách. Hãy thử lại trước khi tiếp tục ôn.');
     }
   };
 
@@ -93,7 +109,7 @@ export default function FlashCardStudy() {
 
   const handleRate = async (rating: number) => {
     const currentVocab = vocabularies[currentIndex];
-    if (!currentVocab || reviewBusyRef.current) return;
+    if (!currentVocab || reviewBusyRef.current || needsRefresh) return;
     reviewBusyRef.current = true;
     let advancing = false;
 
@@ -109,8 +125,14 @@ export default function FlashCardStudy() {
         })
       });
 
+      if (response.status === 409) {
+        await reloadAfterConflict();
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
+        if (!data.success) throw new Error('Review rejected');
+        setReviewNotice('');
         // Update stats
         if (!data.idempotent) {
           setStats(prev => ({
@@ -130,15 +152,20 @@ export default function FlashCardStudy() {
           handleNext();
           reviewBusyRef.current = false;
         }, 1000);
+      } else {
+        setReviewNotice('Chưa lưu được lượt ôn. Vui lòng thử lại.');
       }
     } catch (error) {
       console.error('Error submitting review:', error);
+      setReviewNotice('Chưa lưu được lượt ôn. Vui lòng thử lại.');
     } finally {
       if (!advancing) reviewBusyRef.current = false;
     }
   };
 
   const startStudySession = () => {
+    if (needsRefresh) return;
+    setReviewNotice('');
     setStudyMode(true);
     setCurrentIndex(0);
     setStats(prev => ({
@@ -184,6 +211,8 @@ export default function FlashCardStudy() {
           <p className="text-gray-600 mb-6">
             Hãy upload tài liệu và trích xuất từ vựng để bắt đầu học!
           </p>
+          {reviewNotice && <p role="alert" className="text-amber-900 mb-4">{reviewNotice}</p>}
+          {needsRefresh && <button type="button" onClick={reloadAfterConflict} className="px-6 py-3 mb-4 bg-blue-600 text-white rounded-xl">Tải lại danh sách</button>}
           <a
             href="/dashboard-new/documents-simple"
             className="px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition font-medium"
@@ -207,6 +236,13 @@ export default function FlashCardStudy() {
             Học từ vựng với flashcard tương tác và hình ảnh minh họa
           </p>
         </div>
+
+        {reviewNotice && (
+          <div role="alert" className="mb-6 rounded-xl bg-amber-50 p-4 text-amber-950">
+            {reviewNotice}
+            {needsRefresh && <button type="button" onClick={reloadAfterConflict} className="ml-4 rounded-lg bg-blue-600 px-4 py-2 text-white">Tải lại danh sách</button>}
+          </div>
+        )}
 
         {!studyMode ? (
           /* Study Dashboard */
@@ -316,7 +352,7 @@ export default function FlashCardStudy() {
                   vocabulary={vocabularies[currentIndex]}
                   onNext={handleNext}
                   onPrevious={currentIndex > 0 ? handlePrevious : undefined}
-                  onRate={handleRate}
+                  onRate={needsRefresh ? undefined : handleRate}
                   showControls={true}
                 />
               </motion.div>
