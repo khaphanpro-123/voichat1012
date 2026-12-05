@@ -1,6 +1,57 @@
-const { validatePreviewUrl, validatePreviewShareUrl, bootstrapProtection, makeSession, runWithCleanup } = require("@/scripts/run-preview-synthetic-qa.cjs");
+const { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules, exerciseTeachingReview,
+  bootstrapProtection, makeSession, runWithCleanup } = require("@/scripts/run-preview-synthetic-qa.cjs");
 
 describe("Preview synthetic QA runner", () => {
+  const teachingRules = { selectionRuleVersion: "synthetic-qa-select-1",
+    presentationRuleVersion: "synthetic-qa-present-1", items: [
+      { wordId: "111111111111111111111111", senseId: "synthetic-qa-a", senseText: "test only",
+        contextId: "synthetic-qa-context-a", contextText: "Synthetic example.", promptVersion: "synthetic-qa-prompt-1",
+        taskFormat: 0, medium: "text" },
+      { wordId: "222222222222222222222222", senseId: "synthetic-qa-b", senseText: "test only",
+        contextId: "synthetic-qa-context-b", contextText: "Synthetic example.", promptVersion: "synthetic-qa-prompt-1",
+        taskFormat: 1, medium: "text_audio" },
+    ] };
+
+  it("requires exactly two uniquely pinned synthetic teaching rules", () => {
+    expect(validateTeachingQaRules(undefined)).toBeNull();
+    expect(validateTeachingQaRules(JSON.stringify(teachingRules))).toEqual(teachingRules);
+    for (const altered of [
+      { ...teachingRules, selectionRuleVersion: "production-rule" },
+      { ...teachingRules, items: teachingRules.items.slice(0, 1) },
+      { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], wordId: teachingRules.items[0].wordId }] },
+      { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], senseId: "real-sense" }] },
+    ]) expect(() => validateTeachingQaRules(JSON.stringify(altered))).toThrow();
+  });
+
+  it("checks one issued receipt, owner isolation, answer, and 409 replay", async () => {
+    const receiptId = "333333333333333333333333";
+    const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
+      mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
+        receiptId, selectedContent: { senseId: teachingRules.items[0].senseId },
+        ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
+    } }).mockResolvedValueOnce({ status: 200, body: { success: true, retrievalType: 0 } })
+      .mockResolvedValueOnce({ status: 409, body: { success: false } }) };
+    const other = { json: jest.fn().mockResolvedValue({ status: 409, body: { success: false } }) };
+    await expect(exerciseTeachingReview(owner, other, teachingRules.items[0].wordId,
+      teachingRules.items[0], teachingRules)).resolves.toBe(receiptId);
+    expect(owner.json).toHaveBeenCalledTimes(3);
+    expect(other.json).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(owner.json.mock.calls[1][1].body)).toMatchObject({ receiptId, quality: 3,
+      vocabularyId: teachingRules.items[0].wordId });
+  });
+
+  it("fails QA if a changed server rule rejects the issued receipt", async () => {
+    const receiptId = "333333333333333333333333";
+    const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
+      mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
+        receiptId, selectedContent: { senseId: teachingRules.items[0].senseId },
+        ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
+    } }).mockResolvedValueOnce({ status: 409, body: { message: "Teacher rules changed; reload the card" } }) };
+    const other = { json: jest.fn().mockResolvedValue({ status: 409, body: {} }) };
+    await expect(exerciseTeachingReview(owner, other, teachingRules.items[0].wordId,
+      teachingRules.items[0], teachingRules)).rejects.toThrow("Unexpected Preview response");
+    expect(owner.json).toHaveBeenCalledTimes(2);
+  });
   it("pins an exact non-production HTTPS deployment origin", () => {
     const env = { QA_PREVIEW_URL: "https://voichat1012-qa123.vercel.app/",
       EXPECTED_PREVIEW_HOST: "voichat1012-qa123.vercel.app" };

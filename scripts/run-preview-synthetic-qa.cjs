@@ -1,6 +1,6 @@
 /* One-shot synthetic Preview QA. No real learner data, paid AI, or research routes. */
 const { randomBytes } = require("node:crypto");
-const { MongoClient } = require("mongodb");
+const { MongoClient, ObjectId } = require("mongodb");
 const bcrypt = require("bcryptjs");
 const { validateScope, verifyPreviewHost, cleanup } = require("./cleanup-preview-synthetic.cjs");
 
@@ -79,6 +79,48 @@ function assertResult(result, status, predicate = () => true) {
   if (result.status !== status || !predicate(result.body)) throw new Error("Unexpected Preview response");
 }
 
+function validateTeachingQaRules(raw) {
+  if (!raw) return null; // Existing vocabulary-review QA remains available.
+  let config;
+  try { config = JSON.parse(raw); } catch { throw new Error("Invalid synthetic teaching QA rules"); }
+  if (!config || !Array.isArray(config.items) || config.items.length !== 2 ||
+      typeof config.selectionRuleVersion !== "string" || !config.selectionRuleVersion.startsWith("synthetic-qa-") ||
+      typeof config.presentationRuleVersion !== "string" || !config.presentationRuleVersion.startsWith("synthetic-qa-") ||
+      config.items.some((item, index) => !/^[a-fA-F0-9]{24}$/.test(item?.wordId || "") ||
+        item.senseId !== `synthetic-qa-${index === 0 ? "a" : "b"}` ||
+        typeof item.senseText !== "string" || !item.senseText.trim() ||
+        typeof item.contextId !== "string" || !item.contextId.startsWith("synthetic-qa-") ||
+        typeof item.contextText !== "string" || !item.contextText.trim() ||
+        typeof item.promptVersion !== "string" || !item.promptVersion.startsWith("synthetic-qa-") ||
+        ![0, 1, 2, 3].includes(item.taskFormat) || !["text", "text_audio"].includes(item.medium)) ||
+      config.items[0].wordId.toLowerCase() === config.items[1].wordId.toLowerCase()) {
+    throw new Error("Teaching QA requires exactly two isolated synthetic rules");
+  }
+  return config;
+}
+
+async function exerciseTeachingReview(session, otherSession, wordId, rule, config) {
+  const path = "/api/teaching-review?algorithm=dart";
+  const issued = await session.json(path);
+  assertResult(issued, 200, (body) => body?.mode === "preview-three-decisions-test-only" &&
+    body.words?.length === 1 && body.words[0].id === wordId &&
+    /^[a-fA-F0-9]{24}$/.test(body.words[0].receiptId || "") &&
+    body.words[0].selectedContent?.senseId === rule.senseId &&
+    body.words[0].ruleVersions?.selection === config.selectionRuleVersion &&
+    body.words[0].ruleVersions?.presentation === config.presentationRuleVersion);
+  const receiptId = issued.body.words[0].receiptId;
+  const answer = (actor, targetId = wordId, targetReceipt = receiptId) => actor.json("/api/teaching-review", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ vocabularyId: targetId, receiptId: targetReceipt, algorithm: "dart", quality: 3,
+      audioPlayed: false }),
+  });
+  // A different signed-in owner must not consume this receipt or review this word.
+  assertResult(await answer(otherSession), 409);
+  assertResult(await answer(session), 200, (body) => body?.success && body.retrievalType === rule.taskFormat);
+  assertResult(await answer(session), 409); // Receipt replay must not increment review count.
+  return receiptId;
+}
+
 async function login(session, base, email, password, expectedId) {
   const csrf = await session.json("/api/auth/csrf");
   assertResult(csrf, 200, (body) => typeof body?.csrfToken === "string");
@@ -94,7 +136,7 @@ async function login(session, base, email, password, expectedId) {
   assertResult(current, 200, (body) => body?.user?.id === expectedId);
 }
 
-async function scenario({ base, sharePath, db, identities, passwords, setStage, fetchImpl }) {
+async function scenario({ base, sharePath, db, identities, passwords, setStage, fetchImpl, teachingRules = null }) {
   setStage("protection_bootstrap");
   const protectionCookies = await bootstrapProtection(base, sharePath, fetchImpl);
   const sessions = identities.map(() => makeSession(base, fetchImpl, protectionCookies));
@@ -122,6 +164,20 @@ async function scenario({ base, sharePath, db, identities, passwords, setStage, 
     const inserted = await db.collection("vocabularies").insertMany(words);
     const wordIds = Object.values(inserted.insertedIds).map(String);
     if (wordIds.length !== 2) throw new Error("Synthetic seed incomplete");
+    if (teachingRules) {
+      setStage("seed_synthetic_teaching_words");
+      const rawIds = teachingRules.items.map((item) => new ObjectId(item.wordId));
+      if (await db.collection("vocabulary").countDocuments({ _id: { $in: rawIds } }) ||
+          await db.collection("teaching_exposures").countDocuments({ vocabularyId: { $in: rawIds } })) {
+        throw new Error("Synthetic teaching word ID collision");
+      }
+      await db.collection("vocabulary").insertMany(rawIds.map((_id, index) => ({
+        _id, userId: ids[index], word: "synthetic", meaning: "synthetic test only",
+        example: `Synthetic ${identities[index].username} example.`, level: "beginner", source: "synthetic_qa",
+        timesReviewed: 0, timesCorrect: 0, timesIncorrect: 0, isLearned: false,
+        nextReviewDate: new Date(0), createdAt: new Date(), updatedAt: new Date(),
+      })));
+    }
     for (let i = 0; i < identities.length; i++) {
       setStage(`login_${i}`);
       await login(sessions[i], base, identities[i].email, passwords[i], ids[i]);
@@ -147,6 +203,25 @@ async function scenario({ base, sharePath, db, identities, passwords, setStage, 
       (body) => body?.success && body.idempotent === false && body.vocabulary?.timesReviewed === 2);
     assertResult(await post(sessions[0], wordIds[0], 3, key), 200,
       (body) => body?.success && body.idempotent === true && body.vocabulary?.timesReviewed === 2);
+    if (teachingRules) {
+      setStage("teaching_receipt_and_replay");
+      const receiptId = await exerciseTeachingReview(sessions[0], sessions[1],
+        teachingRules.items[0].wordId, teachingRules.items[0], teachingRules);
+      const persisted = await db.collection("teaching_exposures").findOne({
+        _id: new ObjectId(receiptId), userId: ids[0],
+      });
+      if (persisted?.status !== "answered" || persisted?.response?.quality !== 3 ||
+          !(persisted.issuedAt instanceof Date) || !(persisted.answeredAt instanceof Date) ||
+          persisted.taskFormat !== teachingRules.items[0].taskFormat ||
+          persisted.selectedMedium !== teachingRules.items[0].medium ||
+          persisted?.selectedContent?.senseId !== teachingRules.items[0].senseId ||
+          persisted?.ruleVersions?.selection !== teachingRules.selectionRuleVersion ||
+          await db.collection("teaching_exposures").countDocuments({ userId: ids[0] }) !== 1 ||
+          await db.collection("vocabulary").countDocuments({ _id: new ObjectId(teachingRules.items[0].wordId),
+            userId: ids[0], timesReviewed: 1 }) !== 1) {
+        throw new Error("Teaching receipt persistence mismatch");
+      }
+    }
     return sessions;
   } catch (error) {
     sessions.forEach((session) => session.clear());
@@ -175,8 +250,9 @@ async function runWithCleanup({ db, identities, nonce, qa, cleanupFn = cleanup }
 
 async function main() {
   const nonce = randomBytes(4).toString("hex");
-  const summary = { nonce, qa: "not_started", stage: "validate", cleanup: "not_started",
-    oldCookieCoreAccess: "not_checked", sessionRevocation: "PENDING_PREVIEW_SECRET_ROTATION_AND_OLD_COOKIE_CHECK" };
+  const summary = { nonce, qa: "not_started", teaching: "not_run", stage: "validate", cleanup: "not_started",
+    oldCookieCoreAccess: "not_checked", oldCookieTeachingAccess: "not_applicable",
+    sessionRevocation: "PENDING_PREVIEW_SECRET_ROTATION_AND_OLD_COOKIE_CHECK" };
   let client;
   let interrupted = false;
   process.once("SIGINT", () => { interrupted = true; });
@@ -186,6 +262,11 @@ async function main() {
     verifyPreviewHost(process.env);
     const base = validatePreviewUrl(process.env);
     const sharePath = validatePreviewShareUrl(process.env, base);
+    const teachingRules = validateTeachingQaRules(process.env.QA_TEACHING_RULES_JSON);
+    if (teachingRules && teachingRules.items.some((item) => item.taskFormat === 1 &&
+        !item.contextText.toLowerCase().includes("synthetic"))) {
+      throw new Error("Synthetic cloze rule must contain its seeded word");
+    }
     const passwords = identities.map(() => `Qa1!${randomBytes(24).toString("base64url")}`);
     client = new MongoClient(process.env.MONGO_URI, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 });
     summary.stage = "connect";
@@ -197,13 +278,19 @@ async function main() {
     }
     const result = await runWithCleanup({ db, identities, nonce,
       qa: () => scenario({ base, sharePath, db, identities, passwords,
-        setStage: (stage) => { if (interrupted) throw new Error("QA interrupted"); summary.stage = stage; }, fetchImpl: fetch }) });
+        setStage: (stage) => { if (interrupted) throw new Error("QA interrupted"); summary.stage = stage; },
+        fetchImpl: fetch, teachingRules }) });
     summary.qa = result.qaPassed && !interrupted ? "passed" : "failed";
+    if (teachingRules) summary.teaching = result.qaPassed && !interrupted ? "passed" : "failed";
     summary.cleanup = result.cleanupStatus;
     if (result.sessions.length && result.cleanupStatus === "database_cleared") {
       summary.stage = "post_cleanup_core_guard";
       const oldCookie = await result.sessions[0].json("/api/vocabulary-review?limit=1");
       summary.oldCookieCoreAccess = oldCookie.status === 401 ? "denied" : "NOT_DENIED";
+      if (teachingRules) {
+        const oldTeachingCookie = await result.sessions[0].json("/api/teaching-review?algorithm=dart");
+        summary.oldCookieTeachingAccess = oldTeachingCookie.status === 401 ? "denied" : "NOT_DENIED";
+      }
     }
     result.sessions.forEach((session) => session.clear());
   } catch { summary.qa = "failed"; }
@@ -211,9 +298,11 @@ async function main() {
     if (client) try { await client.close(); } catch { /* No secret-bearing error output. */ }
     console.log(JSON.stringify(summary));
     if (summary.qa !== "passed" || summary.cleanup !== "database_cleared" ||
-        summary.oldCookieCoreAccess !== "denied") process.exitCode = 1;
+        summary.oldCookieCoreAccess !== "denied" ||
+        (summary.teaching !== "not_run" && summary.oldCookieTeachingAccess !== "denied")) process.exitCode = 1;
   }
 }
 
 if (require.main === module) main();
-module.exports = { validatePreviewUrl, validatePreviewShareUrl, bootstrapProtection, makeSession, runWithCleanup, scenario };
+module.exports = { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules,
+  exerciseTeachingReview, bootstrapProtection, makeSession, runWithCleanup, scenario };
