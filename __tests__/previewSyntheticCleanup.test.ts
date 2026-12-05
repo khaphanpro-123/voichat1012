@@ -9,7 +9,12 @@ function fakeDb() {
   const users = identities.map((identity: { email: string; username: string }, i: number) => ({
     _id: ids[i], ...identity, fullName: "SYNTHETIC QA", role: "user",
   }));
-  const records = new Map<string, string[]>([["vocabulary", [String(ids[0])]], ["userprogresses", [String(ids[1])]]]);
+  const untouchedOwner = String(new ObjectId());
+  const records = new Map<string, string[]>([
+    ["vocabulary", [String(ids[0]), untouchedOwner]],
+    ["vocabularies", [String(ids[1]), untouchedOwner]],
+    ["userprogresses", [String(ids[1])]],
+  ]);
   let marker: any = null;
   const writes = jest.fn();
   const db = {
@@ -27,12 +32,13 @@ function fakeDb() {
       };
       return {
         countDocuments: async (filter: any) => (records.get(name) || []).filter((id) => filter.userId.$in.some((value: any) => String(value) === id)).length,
-        deleteMany: async () => { writes(); records.set(name, []); },
+        deleteMany: async (filter: any) => { writes(); records.set(name, (records.get(name) || []).filter((id) =>
+          !filter.userId.$in.some((value: any) => String(value) === id))); },
       };
     },
     listCollections: () => ({ toArray: async () => [...records.keys(), "users", "synthetic_cleanup_runs"].map((name) => ({ name })) }),
   };
-  return { db, writes, users, records };
+  return { db, writes, users, records, untouchedOwner };
 }
 
 describe("Preview synthetic cleanup scope", () => {
@@ -53,15 +59,18 @@ describe("Preview synthetic cleanup scope", () => {
   });
 
   it("dry-runs without writes, then revokes only two synthetic accounts and verifies zero; retry is idempotent", async () => {
-    const { db, writes, users } = fakeDb();
+    const { db, writes, users, records, untouchedOwner } = fakeDb();
     const dry = await cleanup(db, identities, false, nonce);
-    expect(dry).toMatchObject({ mode: "dry-run", accountCount: 2, ownedCounts: { vocabulary: 1, userprogresses: 1 } });
+    expect(dry).toMatchObject({ mode: "dry-run", accountCount: 2,
+      ownedCounts: { vocabulary: 1, vocabularies: 1, userprogresses: 1 } });
     expect(writes).not.toHaveBeenCalled();
     const result = await cleanup(db, identities, true, nonce);
     expect(result).toMatchObject({ mode: "database-cleared", accountCount: 2, remainingAccounts: 0,
-      remainingCounts: { vocabulary: 0, userprogresses: 0 } });
+      remainingCounts: { vocabulary: 0, vocabularies: 0, userprogresses: 0 } });
     expect(result.sessionRevocation).toBe("PENDING_PREVIEW_SECRET_ROTATION_AND_OLD_COOKIE_CHECK");
     expect(users).toHaveLength(0);
+    expect(records.get("vocabulary")).toEqual([untouchedOwner]);
+    expect(records.get("vocabularies")).toEqual([untouchedOwner]);
     expect((await cleanup(db, identities, true, nonce)).remainingAccounts).toBe(0);
   });
 

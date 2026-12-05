@@ -1,7 +1,8 @@
 /* Offline, narrowly scoped QA cleanup. Never import this from an API route. */
 const { MongoClient, ObjectId } = require("mongodb");
 
-const ownedCollections = ["vocabulary", "userprogresses", "learningsessions", "document_history"];
+// Raw Mongo routes use "vocabulary"; the Mongoose Vocabulary model uses "vocabularies".
+const ownedCollections = ["vocabulary", "vocabularies", "userprogresses", "learningsessions", "document_history"];
 
 function verifyPreviewHost(env) {
   const expected = env.EXPECTED_MONGO_HOST;
