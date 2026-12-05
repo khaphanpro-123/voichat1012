@@ -7,7 +7,10 @@ import DashboardLayout from "@/components/DashboardLayout";
 
 type Algorithm = "sm2" | "hlr" | "dart";
 type Word = { id: string; word: string; meaning: string; example: string; level: string; timesReviewed: number;
-  teachingAlgorithm: Algorithm | null; task: { type: 0 | 1 | 2 | 3; prompt: string; answerHint: string } };
+  teachingAlgorithm: Algorithm | null; task: { type: 0 | 1 | 2 | 3; prompt: string; answerHint: string };
+  receiptId?: string; medium?: "text" | "text_audio";
+  selectedContent?: { wordId: string; senseId: string; contextId: string; promptVersion: string };
+  ruleVersions?: { selection: string; presentation: string } };
 
 export default function TeachingReviewPage() {
   const [algorithm, setAlgorithm] = useState<Algorithm>("sm2");
@@ -16,6 +19,7 @@ export default function TeachingReviewPage() {
   const [busy, setBusy] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [written, setWritten] = useState("");
+  const [audioPlayedReceiptId, setAudioPlayedReceiptId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -23,19 +27,20 @@ export default function TeachingReviewPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/teaching-review?limit=20", { cache: "no-store" });
+      const response = await fetch(`/api/teaching-review?limit=20&algorithm=${algorithm}`, { cache: "no-store" });
       if (!response.ok) throw new Error(response.status === 401 ? "Vui lòng đăng nhập lại." : "Không tải được từ cần ôn.");
       const data = await response.json();
       setWords(data.words ?? []);
       setReveal(false);
       setWritten("");
+      setAudioPlayedReceiptId(null);
     } catch (cause) {
       setWords([]);
       setError(cause instanceof Error ? cause.message : "Không tải được từ cần ôn.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [algorithm]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -48,13 +53,16 @@ export default function TeachingReviewPage() {
     try {
       const response = await fetch("/api/teaching-review", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vocabularyId: current.id, quality, algorithm: current.teachingAlgorithm ?? algorithm }),
+        body: JSON.stringify({ vocabularyId: current.id, quality, algorithm: current.teachingAlgorithm ?? algorithm,
+          ...(current.receiptId ? { receiptId: current.receiptId,
+            audioPlayed: audioPlayedReceiptId === current.receiptId } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(response.status === 409 ? `${data.message || "Bài ôn đã thay đổi."} Hãy tải lại.` : data.message || "Không lưu được bài ôn.");
       setWords((previous) => previous.slice(1));
       setReveal(false);
       setWritten("");
+      setAudioPlayedReceiptId(null);
       setMessage(`Đã lưu với ${data.algorithm.toUpperCase()}; dự kiến ôn lại sau ${data.intervalDays} ngày.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không lưu được bài ôn.");
@@ -93,6 +101,18 @@ export default function TeachingReviewPage() {
         <h2 className="text-3xl font-bold text-[#14243f] sm:text-4xl">{current.word}</h2>
         <p className="inline-flex rounded-full bg-[#e7effb] px-3 py-1 text-sm font-semibold text-[#304a84]">{typeLabels[current.task.type]}</p>
         <p className="text-lg leading-relaxed text-[#14243f]">{current.task.prompt}</p>
+        {current.receiptId && <p className="vt-muted text-xs">Quy tắc chọn: {current.ruleVersions?.selection}; ngữ cảnh: {current.selectedContent?.contextId}; nghĩa: {current.selectedContent?.senseId}; prompt: {current.selectedContent?.promptVersion}; cách trình bày: {current.ruleVersions?.presentation}.</p>}
+        {current.medium === "text_audio" && <div className="space-y-2">
+          <button type="button" className="vt-button vt-button-secondary" onClick={() => {
+            if (!("speechSynthesis" in window)) { setError("Trình duyệt chưa hỗ trợ đọc âm thanh; bạn vẫn có thể học bằng văn bản."); return; }
+            const utterance = new SpeechSynthesisUtterance(current.task.prompt);
+            utterance.lang = "vi-VN";
+            const issuedReceiptId = current.receiptId;
+            utterance.onstart = () => setAudioPlayedReceiptId(issuedReceiptId ?? null);
+            window.speechSynthesis.speak(utterance);
+          }}>Nghe câu hỏi (âm thanh bổ trợ)</button>
+          <p className="vt-muted text-xs">Văn bản luôn hiển thị để bảo đảm khả năng tiếp cận. Trạng thái nghe là báo cáo từ trình duyệt, không xác minh việc nghe thật.</p>
+        </div>}
         {!reveal ? <>
           {current.task.type !== 0 && <label className="block font-medium text-[#14243f]" htmlFor="teaching-answer">Câu trả lời của bạn
             <textarea id="teaching-answer" value={written} onChange={(event) => setWritten(event.target.value)} rows={3}

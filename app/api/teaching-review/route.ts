@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/authOptions";
 import getClientPromise, { getAppDbName } from "@/lib/mongodb";
 import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
 import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
+import { readTeachingDecisionConfig, teachingDecisionsEnabled } from "@/lib/teachingDecisionRules";
+import { completeTeachingDecision, issueTeachingDecisions, TeachingDecisionConflict } from "@/lib/teachingDecisionFlow";
 
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
 
@@ -22,7 +24,21 @@ export async function GET(req: NextRequest) {
     const params = req.nextUrl.searchParams;
     const limitText = params.get("limit") ?? "20";
     if (!/^\d+$/.test(limitText) || Number(limitText) < 1 || Number(limitText) > 50) return bad("Invalid limit");
+    const threeDecisions = teachingDecisionsEnabled();
+    const selectedAlgorithm = params.get("algorithm") ?? "sm2";
+    if (threeDecisions && !isTeachingAlgorithm(selectedAlgorithm)) return bad("Invalid teaching algorithm");
+    let config;
+    if (threeDecisions) {
+      try { config = readTeachingDecisionConfig(process.env.TEACHING_DECISION_RULES_JSON); }
+      catch { return bad("Teacher decision rules are not configured", 503); }
+    }
     const client = await getClientPromise();
+    if (threeDecisions && config) {
+      const words = await issueTeachingDecisions(client.db(getAppDbName()), userId,
+        selectedAlgorithm as "sm2" | "hlr" | "dart", Number(limitText), config);
+      return NextResponse.json({ success: true, words, mode: "preview-three-decisions-test-only" },
+        { headers: { "Cache-Control": "private, no-store" } });
+    }
     const collection = client.db(getAppDbName()).collection("vocabulary");
     const now = new Date();
     const words = await collection.find({ userId, isLearned: { $ne: true }, $or: [
@@ -49,10 +65,23 @@ export async function POST(req: NextRequest) {
     let body: unknown;
     try { body = await req.json(); } catch { return bad("Invalid JSON"); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return bad("Invalid request");
-    const { vocabularyId, quality, algorithm } = body as Record<string, unknown>;
+    const { vocabularyId, quality, algorithm, receiptId, audioPlayed } = body as Record<string, unknown>;
     if (typeof vocabularyId !== "string" || !/^[a-fA-F0-9]{24}$/.test(vocabularyId)) return bad("Invalid vocabularyId");
     if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 0 || quality > 5) return bad("Invalid quality");
     if (!isTeachingAlgorithm(algorithm)) return bad("Invalid teaching algorithm");
+    if (teachingDecisionsEnabled()) {
+      if (typeof receiptId !== "string" || !/^[a-fA-F0-9]{24}$/.test(receiptId)) return bad("A valid decision receipt is required");
+      if (audioPlayed !== undefined && typeof audioPlayed !== "boolean") return bad("Invalid audio report");
+      const client = await getClientPromise();
+      try {
+        const result = await completeTeachingDecision(client, client.db(getAppDbName()), userId,
+          vocabularyId, receiptId, algorithm, quality, audioPlayed === true);
+        return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+      } catch (error) {
+        return error instanceof TeachingDecisionConflict
+          ? bad(error.message, 409) : bad("Unable to save teaching review", 500);
+      }
+    }
     const client = await getClientPromise();
     const collection = client.db(getAppDbName()).collection("vocabulary");
     const key = { _id: new ObjectId(vocabularyId), userId };

@@ -2,7 +2,7 @@
 const { MongoClient, ObjectId } = require("mongodb");
 
 // Raw Mongo routes use "vocabulary"; the Mongoose Vocabulary model uses "vocabularies".
-const ownedCollections = ["vocabulary", "vocabularies", "userprogresses", "learningsessions", "document_history"];
+const ownedCollections = ["vocabulary", "vocabularies", "teaching_exposures", "userprogresses", "learningsessions", "document_history"];
 
 function verifyPreviewHost(env) {
   const expected = env.EXPECTED_MONGO_HOST;

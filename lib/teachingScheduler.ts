@@ -1,4 +1,4 @@
-import { buildFeatureVector, dartSchedule, DEFAULT_DART_WEIGHTS } from "@/lib/dart";
+import { buildFeatureVector, dartSchedule, DEFAULT_DART_WEIGHTS, halfLife, predictRecall } from "@/lib/dart";
 import { calculateNextReview } from "@/lib/spacedRepetition";
 import type { RetrievalType } from "@/lib/dart";
 
@@ -19,6 +19,38 @@ export interface TeachingWordState {
   word?: string;
   meaning?: string;
   example?: string;
+  lastTeachingRetrievalType?: RetrievalType;
+  lastReviewedAt?: Date | string;
+}
+
+export function previousCompletedTeachingTask(word: TeachingWordState): RetrievalType | null {
+  const reviewed = Math.max(0, word.timesReviewed ?? 0);
+  if (reviewed === 0) return null;
+  if (![0, 1, 2, 3].includes(word.lastTeachingRetrievalType as number) || !word.lastReviewedAt) {
+    throw new Error("Missing previous completed teaching task");
+  }
+  return word.lastTeachingRetrievalType!;
+}
+
+export function predictTeachingRecallBeforeResponse(word: TeachingWordState, algorithm: TeachingAlgorithm, now: Date) {
+  const previousCompletedType = previousCompletedTeachingTask(word);
+  if (algorithm === "sm2") return null;
+  const reviewed = Math.max(0, word.timesReviewed ?? 0);
+  const correct = Math.min(reviewed, Math.max(0, word.timesCorrect ?? 0));
+  const features = buildFeatureVector({
+    cefr: word.level === "beginner" ? 0 : word.level === "advanced" ? 4 : 2,
+    wordFrequency: 1000, userAverageAccuracy: reviewed ? correct / reviewed : 0.5,
+    timesReviewed: reviewed, recentJudgeComposite: 0.5,
+  });
+  const weights = algorithm === "hlr" ? { ...DEFAULT_DART_WEIGHTS, alpha: 0 } : DEFAULT_DART_WEIGHTS;
+  const h = halfLife(weights.theta, weights.alpha, features, previousCompletedType ?? 0);
+  const previousAt = word.lastReviewedAt ? new Date(word.lastReviewedAt).getTime() : now.getTime();
+  if (!Number.isFinite(h) || h <= 0 || !Number.isFinite(previousAt) || previousAt > now.getTime()) {
+    throw new Error("Invalid prior teaching state");
+  }
+  const elapsedDays = Math.max(0, (now.getTime() - previousAt) / 86400000);
+  return { predictedRecall: predictRecall(h, elapsedDays), halfLifeDays: h,
+    previousCompletedTaskFormat: previousCompletedType ?? null, weightsVersion: "fixed-demo-v1" as const };
 }
 
 export function buildTeachingTask(word: TeachingWordState): { type: RetrievalType; prompt: string; answerHint: string } {
