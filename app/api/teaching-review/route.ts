@@ -34,9 +34,13 @@ export async function GET(req: NextRequest) {
     }
     const client = await getClientPromise();
     if (threeDecisions && config) {
-      const words = await issueTeachingDecisions(client.db(getAppDbName()), userId,
-        selectedAlgorithm as "sm2" | "hlr" | "dart", Number(limitText), config);
-      return NextResponse.json({ success: true, words, mode: "preview-three-decisions-test-only" },
+      const decision = await issueTeachingDecisions(client.db(getAppDbName()), userId,
+        selectedAlgorithm as "sm2" | "hlr" | "dart", config);
+      if (!decision.words.length && decision.diagnostics.length) {
+        return NextResponse.json({ success: false, message: "Configured words need review before serving",
+          diagnostics: decision.diagnostics }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+      }
+      return NextResponse.json({ success: true, ...decision, mode: "preview-three-decisions-test-only" },
         { headers: { "Cache-Control": "private, no-store" } });
     }
     const collection = client.db(getAppDbName()).collection("vocabulary");
@@ -72,10 +76,13 @@ export async function POST(req: NextRequest) {
     if (teachingDecisionsEnabled()) {
       if (typeof receiptId !== "string" || !/^[a-fA-F0-9]{24}$/.test(receiptId)) return bad("A valid decision receipt is required");
       if (audioPlayed !== undefined && typeof audioPlayed !== "boolean") return bad("Invalid audio report");
+      let config;
+      try { config = readTeachingDecisionConfig(process.env.TEACHING_DECISION_RULES_JSON); }
+      catch { return bad("Teacher decision rules are not configured", 503); }
       const client = await getClientPromise();
       try {
         const result = await completeTeachingDecision(client, client.db(getAppDbName()), userId,
-          vocabularyId, receiptId, algorithm, quality, audioPlayed === true);
+          vocabularyId, receiptId, algorithm, quality, audioPlayed === true, config);
         return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
       } catch (error) {
         return error instanceof TeachingDecisionConflict

@@ -28,8 +28,11 @@ export default function TeachingReviewPage() {
     setError("");
     try {
       const response = await fetch(`/api/teaching-review?limit=20&algorithm=${algorithm}`, { cache: "no-store" });
-      if (!response.ok) throw new Error(response.status === 401 ? "Vui lòng đăng nhập lại." : "Không tải được từ cần ôn.");
       const data = await response.json();
+      if (!response.ok) throw new Error(response.status === 401 ? "Vui lòng đăng nhập lại."
+        : data.diagnostics?.length ? "Một số từ đến hạn thiếu lịch sử bài ôn hoặc cấu hình hợp lệ; giáo viên cần kiểm tra."
+        : data.message || "Không tải được từ cần ôn.");
+      if (data.diagnostics?.length) setMessage("Một số từ cũ thiếu lịch sử bài ôn hoặc cấu hình phù hợp; giáo viên cần kiểm tra.");
       setWords(data.words ?? []);
       setReveal(false);
       setWritten("");
@@ -59,11 +62,14 @@ export default function TeachingReviewPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(response.status === 409 ? `${data.message || "Bài ôn đã thay đổi."} Hãy tải lại.` : data.message || "Không lưu được bài ôn.");
-      setWords((previous) => previous.slice(1));
+      // Preview issues one receipt for the card being displayed. Fetch the next
+      // card only after this response commits; never consume prefetched receipts.
+      setWords((previous) => current.receiptId ? [] : previous.slice(1));
       setReveal(false);
       setWritten("");
       setAudioPlayedReceiptId(null);
       setMessage(`Đã lưu với ${data.algorithm.toUpperCase()}; dự kiến ôn lại sau ${data.intervalDays} ngày.`);
+      if (current.receiptId) await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không lưu được bài ôn.");
     } finally {

@@ -5,48 +5,59 @@ import { taskFromTeacherRule, type TeachingDecisionConfig } from "@/lib/teaching
 
 export class TeachingDecisionConflict extends Error {}
 
-// Preview teaching receipts are separate from research ReviewLog and do not
-// contain typed learner answers. They are an engineering audit, not study data.
+// Preview teaching decision fields stay immutable after issue. The same
+// document later gains status/response; it is not an append-only collection.
+// This is separate from research ReviewLog and contains no typed answer.
 export async function issueTeachingDecisions(db: Db, userId: string, algorithm: TeachingAlgorithm,
-  limit: number, config: TeachingDecisionConfig, now = new Date()) {
-  const ruleById = new Map(config.items.map((rule) => [rule.wordId.toLowerCase(), rule]));
+  config: TeachingDecisionConfig, now = new Date()) {
   const words = await db.collection("vocabulary").find({ userId, _id: { $in: config.items.map((rule) => new ObjectId(rule.wordId)) },
     isLearned: { $ne: true }, $or: [
       { nextReviewDate: { $lte: now } }, { nextReviewDate: { $exists: false } },
     ] }).toArray();
   const byId = new Map(words.map((word) => [String(word._id).toLowerCase(), word]));
-  const selected = config.items.map((rule) => byId.get(rule.wordId.toLowerCase())).filter(Boolean).slice(0, limit);
-  const exposures = selected.map((word) => {
-    const rule = ruleById.get(String(word!._id).toLowerCase())!;
-    const chosenAlgorithm = isTeachingAlgorithm(word!.teachingAlgorithm) ? word!.teachingAlgorithm : algorithm;
-    const task = taskFromTeacherRule(String(word!.word || ""), rule);
-    const prediction = predictTeachingRecallBeforeResponse(word!, chosenAlgorithm, now);
-    const receipt = { _id: new ObjectId(), userId, vocabularyId: word!._id, status: "issued",
+  const diagnostics: { wordId: string; code: string }[] = [];
+  for (const rule of config.items) {
+    const word = byId.get(rule.wordId.toLowerCase());
+    if (!word) continue;
+    try {
+      const chosenAlgorithm = isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : algorithm;
+      const task = taskFromTeacherRule(String(word.word || ""), rule);
+      const prediction = predictTeachingRecallBeforeResponse(word, chosenAlgorithm, now);
+      const receipt = { _id: new ObjectId(), userId, vocabularyId: word._id, status: "issued",
       issuedAt: now, expiresAt: new Date(now.getTime() + 20 * 60000),
-      scheduleTime: word!.nextReviewDate ?? null, reviewCount: word!.timesReviewed ?? 0,
+      scheduleTime: word.nextReviewDate ?? null, reviewCount: word.timesReviewed ?? 0,
       algorithm: chosenAlgorithm, prediction,
-      previousCompletedTaskFormat: previousCompletedTeachingTask(word!),
+      previousCompletedTaskFormat: previousCompletedTeachingTask(word),
       selectedContent: { wordId: rule.wordId, senseId: rule.senseId, senseText: rule.senseText,
         contextId: rule.contextId, contextText: rule.contextText, promptVersion: rule.promptVersion },
       taskFormat: task.type, selectedMedium: rule.medium,
       ruleVersions: { selection: config.selectionRuleVersion, presentation: config.presentationRuleVersion },
-    };
-    return { word: word!, task, receipt };
-  });
-  if (exposures.length) await db.collection("teaching_exposures").insertMany(exposures.map(({ receipt }) => receipt));
-  return exposures.map(({ word, task, receipt }) => ({ id: String(word._id), word: word.word,
-    meaning: receipt.selectedContent.senseText, example: receipt.selectedContent.contextText,
-    level: word.level ?? "intermediate", timesReviewed: word.timesReviewed ?? 0,
-    teachingAlgorithm: isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : null,
-    task, receiptId: String(receipt._id), medium: receipt.selectedMedium,
-    selectedContent: { wordId: receipt.selectedContent.wordId, senseId: receipt.selectedContent.senseId,
-      contextId: receipt.selectedContent.contextId, promptVersion: receipt.selectedContent.promptVersion },
-    ruleVersions: receipt.ruleVersions }));
+      };
+      await db.collection("teaching_exposures").insertOne(receipt);
+      return { words: [{ id: String(word._id), word: word.word,
+        meaning: receipt.selectedContent.senseText, example: receipt.selectedContent.contextText,
+        level: word.level ?? "intermediate", timesReviewed: word.timesReviewed ?? 0,
+        teachingAlgorithm: isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : null,
+        task, receiptId: String(receipt._id), medium: receipt.selectedMedium,
+        selectedContent: { wordId: receipt.selectedContent.wordId, senseId: receipt.selectedContent.senseId,
+          contextId: receipt.selectedContent.contextId, promptVersion: receipt.selectedContent.promptVersion },
+        ruleVersions: receipt.ruleVersions }], diagnostics };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const code = message === "Missing previous completed teaching task" ? "MISSING_PRIOR_TASK_HISTORY"
+        : message === "Invalid prior teaching state" ? "INVALID_PRIOR_STATE"
+        : message === "Cloze context does not contain selected word" || message === "Missing word text"
+          ? "INVALID_CONFIGURED_CONTENT" : null;
+      if (!code) throw error;
+      diagnostics.push({ wordId: rule.wordId, code });
+    }
+  }
+  return { words: [], diagnostics };
 }
 
 export async function completeTeachingDecision(client: MongoClient, db: Db, userId: string,
   vocabularyId: string, receiptId: string, algorithm: TeachingAlgorithm, quality: number,
-  audioPlayed: boolean, now = new Date()) {
+  audioPlayed: boolean, config: TeachingDecisionConfig, now = new Date()) {
   const session = client.startSession();
   let result: Record<string, unknown> | null = null;
   try {
@@ -57,6 +68,18 @@ export async function completeTeachingDecision(client: MongoClient, db: Db, user
       if (!receipt || receipt.algorithm !== algorithm || ![0, 1, 2, 3].includes(receipt.taskFormat) ||
           !["text", "text_audio"].includes(receipt.selectedMedium) ||
           (audioPlayed && receipt.selectedMedium !== "text_audio")) throw new TeachingDecisionConflict("Invalid or expired receipt");
+      const currentRule = config.items.find((item) => item.wordId.toLowerCase() === vocabularyId.toLowerCase());
+      if (!currentRule || receipt.ruleVersions?.selection !== config.selectionRuleVersion ||
+          receipt.ruleVersions?.presentation !== config.presentationRuleVersion ||
+          receipt.selectedContent?.wordId?.toLowerCase() !== currentRule.wordId.toLowerCase() ||
+          receipt.selectedContent?.senseId !== currentRule.senseId ||
+          receipt.selectedContent?.senseText !== currentRule.senseText ||
+          receipt.selectedContent?.contextId !== currentRule.contextId ||
+          receipt.selectedContent?.contextText !== currentRule.contextText ||
+          receipt.selectedContent?.promptVersion !== currentRule.promptVersion ||
+          receipt.taskFormat !== currentRule.taskFormat || receipt.selectedMedium !== currentRule.medium) {
+        throw new TeachingDecisionConflict("Teacher rules changed; reload the card");
+      }
       const vocabulary = db.collection("vocabulary");
       const key = { _id: new ObjectId(vocabularyId), userId };
       const word = await vocabulary.findOne(key, { session });

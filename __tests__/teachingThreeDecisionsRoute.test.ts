@@ -32,7 +32,7 @@ describe("Preview-only three-decision route gate", () => {
     process.env.TEACHING_DECISION_RULES_JSON = config;
     (getServerSession as jest.Mock).mockResolvedValue({ user: { id: owner } });
     (getClientPromise as jest.Mock).mockResolvedValue({ db });
-    (issueTeachingDecisions as jest.Mock).mockResolvedValue([{ id: wordId, receiptId }]);
+    (issueTeachingDecisions as jest.Mock).mockResolvedValue({ words: [{ id: wordId, receiptId }], diagnostics: [] });
     (completeTeachingDecision as jest.Mock).mockResolvedValue({ success: true });
   });
   afterAll(() => {
@@ -59,13 +59,16 @@ describe("Preview-only three-decision route gate", () => {
     const get = await GET(new NextRequest("https://example.test/api/teaching-review?algorithm=dart"));
     expect(get.status).toBe(200);
     expect((await get.json()).mode).toBe("preview-three-decisions-test-only");
-    expect(issueTeachingDecisions).toHaveBeenCalledWith({}, owner, "dart", 20, expect.objectContaining({ items: expect.any(Array) }));
+    expect(issueTeachingDecisions).toHaveBeenCalledWith({}, owner, "dart", expect.objectContaining({ items: expect.any(Array) }));
     const post = (body: unknown) => new NextRequest("https://example.test/api/teaching-review", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     });
     expect((await POST(post({ vocabularyId: wordId, quality: 4, algorithm: "dart" }))).status).toBe(400);
     expect(completeTeachingDecision).not.toHaveBeenCalled();
     expect((await POST(post({ vocabularyId: wordId, receiptId, quality: 4, algorithm: "dart", audioPlayed: false }))).status).toBe(200);
-    expect(completeTeachingDecision).toHaveBeenCalledWith({ db }, {}, owner, wordId, receiptId, "dart", 4, false);
+    expect(completeTeachingDecision).toHaveBeenCalledWith({ db }, {}, owner, wordId, receiptId, "dart", 4, false,
+      expect.objectContaining({ items: expect.any(Array) }));
+    delete process.env.TEACHING_DECISION_RULES_JSON;
+    expect((await POST(post({ vocabularyId: wordId, receiptId, quality: 4, algorithm: "dart" }))).status).toBe(503);
   });
 });
