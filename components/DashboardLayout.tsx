@@ -85,7 +85,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
   const closeMobileMenu = () => {
     setIsSidebarOpen(false);
-    menuButtonRef.current?.focus();
+    requestAnimationFrame(() => menuButtonRef.current?.focus());
   };
   const isTeachingRealm = pathname === "/dashboard-new/teaching-review";
   const visibleNavItems = isTeachingRealm
@@ -218,7 +218,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   };
 
   return (
-    <div className="vt-page flex h-screen">
+    <div className="vt-page flex h-screen h-dvh">
       {/* Logout Confirmation Modal */}
       <AnimatePresence>
         {showLogoutModal && (
@@ -282,6 +282,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
         aria-label={isSidebarOpen ? "Đóng menu học tập" : "Mở menu học tập"}
         aria-expanded={isSidebarOpen}
         aria-controls="vt-mobile-sidebar"
+        inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)}
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
         className="lg:hidden fixed top-3 left-3 z-50 flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d9e3ee] bg-white text-[#14243f] shadow-sm"
       >
@@ -290,7 +291,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
 
       {/* Sidebar */}
       {isLargeScreen ? (
-        <aside className="hidden w-64 flex-col border-r border-[#d9e3ee] bg-white lg:flex lg:h-full">
+        <aside inert={showLogoutModal} className="hidden w-64 flex-col border-r border-[#d9e3ee] bg-white lg:flex lg:h-full">
           <SidebarContent
             level={level}
             navItems={visibleNavItems}
@@ -344,7 +345,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="min-w-0 flex-1 overflow-y-auto pt-16 lg:pt-0">
+      <main inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)} className="min-w-0 flex-1 overflow-y-auto pt-16 lg:pt-0">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -356,14 +357,16 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       </main>
 
       {/* Notification Panel */}
-      <NotificationPanel
-        isOpen={showNotifications}
-        onClose={() => setShowNotifications(false)}
-        onNotificationRead={() => setUnreadCount((prev) => Math.max(0, prev - 1))}
-      />
+      <div inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)}>
+        <NotificationPanel
+          isOpen={showNotifications}
+          onClose={() => setShowNotifications(false)}
+          onNotificationRead={() => setUnreadCount((prev) => Math.max(0, prev - 1))}
+        />
+      </div>
 
       {/* Floating AI Chat */}
-      {!isTeachingRealm && <FloatingAiChat />}
+      {!isTeachingRealm && <div inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)}><FloatingAiChat /></div>}
     </div>
   );
 }
