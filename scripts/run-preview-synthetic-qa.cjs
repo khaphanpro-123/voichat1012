@@ -17,8 +17,23 @@ function validatePreviewUrl(env) {
   return url.origin;
 }
 
-function makeSession(base, fetchImpl) {
-  const cookies = new Map();
+function validatePreviewShareUrl(env, base) {
+  if (!env.QA_PREVIEW_SHARE_URL) return null;
+  const raw = env.QA_PREVIEW_SHARE_URL;
+  let url;
+  try { url = new URL(raw); } catch { throw new Error("Invalid QA_PREVIEW_SHARE_URL"); }
+  const authority = /^https:\/\/([^/?#]+)/i.exec(raw)?.[1];
+  if (url.protocol !== "https:" || !authority || authority.toLowerCase() !== env.EXPECTED_PREVIEW_HOST ||
+      url.origin !== base || url.username || url.password || url.port || url.pathname !== "/" || url.hash ||
+      !url.search.startsWith("?_vercel_share=") || url.searchParams.size !== 1 ||
+      url.searchParams.getAll("_vercel_share").length !== 1 || !url.searchParams.get("_vercel_share")) {
+    throw new Error("QA_PREVIEW_SHARE_URL must be the exact Preview host with only _vercel_share");
+  }
+  return `${url.pathname}${url.search}`;
+}
+
+function makeSession(base, fetchImpl, initialCookies = new Map()) {
+  const cookies = new Map(initialCookies);
   async function request(path, init = {}) {
     const headers = new Headers(init.headers || {});
     if (cookies.size) headers.set("Cookie", [...cookies].map(([key, value]) => `${key}=${value}`).join("; "));
@@ -40,7 +55,24 @@ function makeSession(base, fetchImpl) {
     try { body = await response.json(); } catch { /* A non-JSON response is a failed QA step. */ }
     return { status: response.status, body };
   }
-  return { json, clear: () => cookies.clear() };
+  return { request, json, snapshotCookies: () => new Map(cookies), clear: () => cookies.clear() };
+}
+
+async function bootstrapProtection(base, sharePath, fetchImpl) {
+  if (!sharePath) return new Map();
+  const bootstrap = makeSession(base, fetchImpl);
+  try {
+    // One GET only. Redirects are inspected for same origin but never followed.
+    const response = await bootstrap.request(sharePath);
+    if (response.status !== 200 && ![301, 302, 303, 307, 308].includes(response.status)) {
+      throw new Error("Preview protection bootstrap failed");
+    }
+    const cookies = bootstrap.snapshotCookies();
+    if (!cookies.size) throw new Error("Preview protection cookie missing");
+    return cookies;
+  } finally {
+    bootstrap.clear();
+  }
 }
 
 function assertResult(result, status, predicate = () => true) {
@@ -62,8 +94,11 @@ async function login(session, base, email, password, expectedId) {
   assertResult(current, 200, (body) => body?.user?.id === expectedId);
 }
 
-async function scenario({ base, db, identities, passwords, setStage, fetchImpl }) {
-  const sessions = identities.map(() => makeSession(base, fetchImpl));
+async function scenario({ base, sharePath, db, identities, passwords, setStage, fetchImpl }) {
+  setStage("protection_bootstrap");
+  const protectionCookies = await bootstrapProtection(base, sharePath, fetchImpl);
+  const sessions = identities.map(() => makeSession(base, fetchImpl, protectionCookies));
+  protectionCookies.clear();
   const ids = [];
   try {
     for (let i = 0; i < identities.length; i++) {
@@ -150,6 +185,7 @@ async function main() {
     const identities = validateScope(process.env, nonce);
     verifyPreviewHost(process.env);
     const base = validatePreviewUrl(process.env);
+    const sharePath = validatePreviewShareUrl(process.env, base);
     const passwords = identities.map(() => `Qa1!${randomBytes(24).toString("base64url")}`);
     client = new MongoClient(process.env.MONGO_URI, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 });
     summary.stage = "connect";
@@ -160,7 +196,7 @@ async function main() {
       throw new Error("Synthetic identity collision");
     }
     const result = await runWithCleanup({ db, identities, nonce,
-      qa: () => scenario({ base, db, identities, passwords,
+      qa: () => scenario({ base, sharePath, db, identities, passwords,
         setStage: (stage) => { if (interrupted) throw new Error("QA interrupted"); summary.stage = stage; }, fetchImpl: fetch }) });
     summary.qa = result.qaPassed && !interrupted ? "passed" : "failed";
     summary.cleanup = result.cleanupStatus;
@@ -180,4 +216,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { validatePreviewUrl, makeSession, runWithCleanup, scenario };
+module.exports = { validatePreviewUrl, validatePreviewShareUrl, bootstrapProtection, makeSession, runWithCleanup, scenario };
