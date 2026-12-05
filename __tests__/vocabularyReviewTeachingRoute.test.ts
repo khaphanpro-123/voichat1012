@@ -1,6 +1,7 @@
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/authOptions", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({ connectDB: jest.fn() }));
+jest.mock("@/lib/previewAccountGuard", () => ({ hasActivePreviewAccount: jest.fn(async () => true) }));
 jest.mock("@/app/models/Vocabulary", () => ({
   __esModule: true, default: { findOne: jest.fn(), find: jest.fn() },
 }));
@@ -15,12 +16,14 @@ jest.mock("@/lib/spacedRepetition", () => ({
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { connectDB } from "@/lib/db";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 import Vocabulary from "@/app/models/Vocabulary";
 import ReviewLog from "@/app/models/ReviewLog";
 import { calculateNextReviewDart } from "@/lib/spacedRepetition";
 import { GET, POST } from "@/app/api/vocabulary-review/route";
 
 const id = "0123456789abcdef01234567";
+const owner = "abcdef0123456789abcdef01";
 const sessionMock = getServerSession as jest.Mock;
 const model = Vocabulary as any;
 const req = (body: any) => new NextRequest("https://example.test/api/vocabulary-review", {
@@ -32,8 +35,9 @@ describe("ordinary teaching vocabulary review ownership", () => {
   let query: any;
   beforeEach(() => {
     jest.clearAllMocks();
-    sessionMock.mockResolvedValue({ user: { id: "session-owner" } });
-    vocabulary = { _id: id, userId: "session-owner", scheduler: "dart", timesReviewed: 1,
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(true);
+    sessionMock.mockResolvedValue({ user: { id: owner } });
+    vocabulary = { _id: id, userId: owner, scheduler: "dart", timesReviewed: 1,
       timesCorrect: 1, timesIncorrect: 0, save: jest.fn() };
     model.findOne.mockResolvedValue(vocabulary);
     model.find.mockImplementation((filter: any) => {
@@ -50,10 +54,26 @@ describe("ordinary teaching vocabulary review ownership", () => {
     expect(connectDB).not.toHaveBeenCalled();
   });
 
+  it("rejects a deleted Preview account before reading or writing vocabulary", async () => {
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValue(false);
+    expect((await GET(new NextRequest("https://example.test/api/vocabulary-review"))).status).toBe(401);
+    expect((await POST(req({ vocabularyId: id, quality: 4 }))).status).toBe(401);
+    expect(connectDB).not.toHaveBeenCalled();
+    expect(model.findOne).not.toHaveBeenCalled();
+    expect(model.find).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed session identity before account and model access", async () => {
+    sessionMock.mockResolvedValue({ user: { id: "session-owner" } });
+    expect((await GET(new NextRequest("https://example.test/api/vocabulary-review"))).status).toBe(401);
+    expect(hasActivePreviewAccount).not.toHaveBeenCalled();
+    expect(connectDB).not.toHaveBeenCalled();
+  });
+
   it("uses session ownership even when POST claims another user; records only normal progress", async () => {
     const response = await POST(req({ vocabularyId: id, quality: 4, userId: "victim", retrievalType: 3 }));
     expect(response.status).toBe(200);
-    expect(model.findOne).toHaveBeenCalledWith({ _id: id, userId: "session-owner" });
+    expect(model.findOne).toHaveBeenCalledWith({ _id: id, userId: owner });
     expect(vocabulary.scheduler).toBe("sm2");
     expect(vocabulary.timesReviewed).toBe(2);
     expect(vocabulary.save).toHaveBeenCalledTimes(1);
@@ -92,7 +112,7 @@ describe("ordinary teaching vocabulary review ownership", () => {
   it("ignores GET userId and includes new words without an accidental due-only intersection", async () => {
     const response = await GET(new NextRequest("https://example.test/api/vocabulary-review?userId=victim&includeNew=true"));
     expect(response.status).toBe(200);
-    expect(query.userId).toBe("session-owner");
+    expect(query.userId).toBe(owner);
     expect(query).not.toHaveProperty("nextReviewDate");
     expect(query.$or[1]).toEqual({ timesReviewed: 0 });
   });

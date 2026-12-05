@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/authOptions";
 import { connectDB } from "@/lib/db";
 import Vocabulary from "@/app/models/Vocabulary";
 import { calculateNextReview, shouldPromoteToLearned } from "@/lib/spacedRepetition";
+import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 
 // Ordinary teaching progress only: identity comes from the server session.
 // DART/CARTS allocation and research logging are not available on this route.
@@ -13,13 +14,14 @@ const bad = (message: string, status = 400) =>
 async function ownerId(): Promise<string | null> {
   const session = await getServerSession(authOptions);
   const id = (session?.user as any)?.id;
-  return typeof id === "string" && id.trim() ? id : null;
+  return typeof id === "string" && /^[a-fA-F0-9]{24}$/.test(id) ? id : null;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const userId = await ownerId();
     if (!userId) return bad("Please sign in", 401);
+    if (!(await hasActivePreviewAccount(userId))) return bad("Account no longer active", 401);
     let body: any;
     try { body = await req.json(); } catch { return bad("Invalid JSON"); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return bad("Invalid request");
@@ -66,6 +68,7 @@ export async function GET(req: NextRequest) {
   try {
     const userId = await ownerId();
     if (!userId) return bad("Please sign in", 401);
+    if (!(await hasActivePreviewAccount(userId))) return bad("Account no longer active", 401);
     const params = new URL(req.url).searchParams;
     const limitText = params.get("limit") ?? "20";
     const includeText = params.get("includeNew") ?? "false";
