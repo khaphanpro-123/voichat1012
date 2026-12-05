@@ -32,7 +32,7 @@ function validateScope(env, nonce, confirm) {
   }));
 }
 
-async function cleanup(db, identities, execute, nonce) {
+async function cleanup(db, identities, execute, nonce, options = {}) {
   if (db.databaseName !== "classroom_preview") throw new Error("Cleanup database mismatch; no deletion performed");
   const users = db.collection("users");
   const markerCollection = db.collection("synthetic_cleanup_runs");
@@ -45,17 +45,18 @@ async function cleanup(db, identities, execute, nonce) {
     identities.some((identity) => accounts.filter((user) => user.email === identity.email).length > 1)) {
     throw new Error("Account identity mismatch; no deletion performed");
   }
-  if (!marker && identities.some((identity) => accounts.filter((user) => user.email === identity.email).length !== 1)) {
+  if (!marker && !options.allowPartial && identities.some((identity) => accounts.filter((user) => user.email === identity.email).length !== 1)) {
     throw new Error("Expected one qa-a and one qa-b account; no deletion performed");
   }
-  if (marker && (marker.accounts?.length !== 2 || identities.some((identity, index) =>
-      marker.accounts[index]?.email !== identity.email || !/^[a-f0-9]{24}$/.test(marker.accounts[index]?.id || "")) ||
+  if (marker && ((!options.allowPartial && marker.accounts?.length !== 2) ||
+      !Array.isArray(marker.accounts) || marker.accounts.some((item) =>
+        !identities.some((identity) => identity.email === item.email) || !/^[a-f0-9]{24}$/.test(item.id || "")) ||
+      new Set(marker.accounts.map((item) => item.email)).size !== marker.accounts.length ||
+      accounts.some((user) => !marker.accounts.some((item) => item.email === user.email)) ||
       accounts.some((user) => marker.accounts.find((item) => item.email === user.email)?.id !== String(user._id)))) {
     throw new Error("Cleanup marker mismatch; no deletion performed");
   }
-  const markerAccounts = marker?.accounts ?? identities.map((identity) => ({
-    email: identity.email, id: String(accounts.find((user) => user.email === identity.email)._id),
-  }));
+  const markerAccounts = marker?.accounts ?? accounts.map((user) => ({ email: user.email, id: String(user._id) }));
   const ids = markerAccounts.map((item) => item.id);
   const objectIds = ids.map((id) => new ObjectId(id));
   const owned = { userId: { $in: [...ids, ...objectIds] } };
@@ -93,12 +94,15 @@ async function cleanup(db, identities, execute, nonce) {
 async function main() {
   const nonce = process.argv.find((arg) => arg.startsWith("--nonce="))?.slice(8);
   const confirm = process.argv.find((arg) => arg.startsWith("--confirm="))?.slice(10);
+  // Explicit recovery option for an interrupted runner after only one account
+  // was provisioned. Manual cleanup remains strict unless this flag is given.
+  const allowPartial = process.argv.includes("--allow-partial");
   const identities = validateScope(process.env, nonce, confirm);
   verifyPreviewHost(process.env); // Before any connection or database operation.
   const client = new MongoClient(process.env.MONGO_URI, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 });
   try {
     await client.connect();
-    const result = await cleanup(client.db("classroom_preview"), identities, confirm !== undefined, nonce);
+    const result = await cleanup(client.db("classroom_preview"), identities, confirm !== undefined, nonce, { allowPartial });
     console.log(JSON.stringify(result));
   } finally {
     await client.close();

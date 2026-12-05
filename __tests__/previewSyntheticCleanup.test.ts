@@ -89,6 +89,21 @@ describe("Preview synthetic cleanup scope", () => {
     expect(writes).not.toHaveBeenCalled();
   });
 
+  it("runner-only partial mode cleans up after the first synthetic account is provisioned", async () => {
+    const { db, writes, users, records } = fakeDb();
+    users.splice(1, 1);
+    // Registration may stop after the first insert, before any word is seeded.
+    for (const name of records.keys()) records.set(name, []);
+    await expect(cleanup(db, identities, false, nonce)).rejects.toThrow("Expected one qa-a and one qa-b");
+    const dry = await cleanup(db, identities, false, nonce, { allowPartial: true });
+    expect(dry).toMatchObject({ mode: "dry-run", accountCount: 1 });
+    expect(writes).not.toHaveBeenCalled();
+    const cleared = await cleanup(db, identities, true, nonce, { allowPartial: true });
+    expect(cleared).toMatchObject({ remainingAccounts: 0,
+      remainingCounts: { vocabulary: 0, vocabularies: 0, userprogresses: 0 } });
+    expect((await cleanup(db, identities, true, nonce, { allowPartial: true })).remainingAccounts).toBe(0);
+  });
+
   it("refuses a different database before reading or writing", async () => {
     const { db, writes } = fakeDb();
     db.databaseName = "viettalk";
