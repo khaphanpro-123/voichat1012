@@ -33,31 +33,54 @@ export async function POST(req: NextRequest) {
       return bad("Quality must be an integer between 0 and 5");
     }
     if (scheduler !== undefined && scheduler !== "sm2") return bad("Only SM-2 is available for teaching practice");
+    const headerKey = req.headers.get("Idempotency-Key");
+    const bodyKey = body.reviewEventId;
+    if (headerKey && bodyKey && headerKey !== bodyKey) return bad("Review event key mismatch");
+    const reviewEventId = headerKey ?? bodyKey;
+    let expectedCount: number | null = null;
+    if (reviewEventId !== undefined && reviewEventId !== null) {
+      if (typeof reviewEventId !== "string") return bad("Invalid review event key");
+      const match = /^v1:([a-fA-F0-9]{24}):(0|[1-9]\d{0,7})$/.exec(reviewEventId);
+      if (!match || match[1].toLowerCase() !== vocabularyId.toLowerCase()) return bad("Invalid review event key");
+      expectedCount = Number(match[2]);
+    }
     await connectDB();
     // Ignore client userId (including legacy anonymous values); never use it
     // for lookup or persistence. A different owner's word is indistinguishable
     // from an absent word.
     const vocabulary = await Vocabulary.findOne({ _id: vocabularyId, userId });
     if (!vocabulary) return bad("Vocabulary not found", 404);
+    const previousCount = vocabulary.timesReviewed ?? 0;
+    const replay = (word: any) => NextResponse.json({ success: true, idempotent: true, vocabulary: word,
+      nextReview: { date: word.nextReviewDate, interval: word.interval, isLearned: word.isLearned },
+      message: "Review already saved" });
+    if (expectedCount !== null && expectedCount !== previousCount) {
+      return vocabulary.lastReviewEventId === reviewEventId ? replay(vocabulary) : bad("Review changed; refresh the card", 409);
+    }
     const nextSRS = calculateNextReview({
       easeFactor: vocabulary.easeFactor, interval: vocabulary.interval,
       repetitions: vocabulary.repetitions, nextReviewDate: vocabulary.nextReviewDate,
     }, quality);
-    vocabulary.easeFactor = nextSRS.easeFactor;
-    vocabulary.interval = nextSRS.interval;
-    vocabulary.repetitions = nextSRS.repetitions;
-    vocabulary.nextReviewDate = nextSRS.nextReviewDate;
-    vocabulary.scheduler = "sm2";
-    vocabulary.timesReviewed = (vocabulary.timesReviewed || 0) + 1;
-    vocabulary.lastReviewedAt = new Date();
-    if (quality >= 3) vocabulary.timesCorrect = (vocabulary.timesCorrect || 0) + 1;
-    else vocabulary.timesIncorrect = (vocabulary.timesIncorrect || 0) + 1;
-    vocabulary.isLearned = shouldPromoteToLearned(vocabulary);
-    await vocabulary.save();
+    const update = {
+      ...nextSRS, scheduler: "sm2", timesReviewed: previousCount + 1, lastReviewedAt: new Date(),
+      timesCorrect: (vocabulary.timesCorrect ?? 0) + (quality >= 3 ? 1 : 0),
+      timesIncorrect: (vocabulary.timesIncorrect ?? 0) + (quality < 3 ? 1 : 0),
+      ...(reviewEventId ? { lastReviewEventId: reviewEventId } : {}),
+    };
+    const isLearned = shouldPromoteToLearned(update);
+    const filter: any = { _id: vocabularyId, userId,
+      timesReviewed: vocabulary.timesReviewed === undefined ? { $exists: false } : vocabulary.timesReviewed };
+    if (reviewEventId) filter.lastReviewEventId = { $ne: reviewEventId };
+    const saved = await Vocabulary.findOneAndUpdate(filter, { $set: { ...update, isLearned } }, { new: true, runValidators: true });
+    if (!saved) {
+      const latest = await Vocabulary.findOne({ _id: vocabularyId, userId });
+      if (reviewEventId && latest?.lastReviewEventId === reviewEventId) return replay(latest);
+      return bad("Review changed; refresh the card", 409);
+    }
     return NextResponse.json({
-      success: true, vocabulary,
-      nextReview: { date: nextSRS.nextReviewDate, interval: nextSRS.interval, isLearned: vocabulary.isLearned },
-      message: vocabulary.isLearned ? "Congratulations! You have learned this word!" : `Next review in ${nextSRS.interval} day(s)`,
+      success: true, idempotent: false, vocabulary: saved,
+      nextReview: { date: nextSRS.nextReviewDate, interval: nextSRS.interval, isLearned },
+      message: isLearned ? "Congratulations! You have learned this word!" : `Next review in ${nextSRS.interval} day(s)`,
     });
   } catch {
     return bad("Failed to submit review", 500);

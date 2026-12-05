@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import EnhancedFlashCard from "./EnhancedFlashCard";
 import {
@@ -41,6 +41,7 @@ interface StudyStats {
 }
 
 export default function FlashCardStudy() {
+  const reviewBusyRef = useRef(false);
   const [vocabularies, setVocabularies] = useState<VocabularyItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -92,7 +93,9 @@ export default function FlashCardStudy() {
 
   const handleRate = async (rating: number) => {
     const currentVocab = vocabularies[currentIndex];
-    if (!currentVocab) return;
+    if (!currentVocab || reviewBusyRef.current) return;
+    reviewBusyRef.current = true;
+    let advancing = false;
 
     try {
       const response = await fetch('/api/vocabulary-review', {
@@ -101,27 +104,37 @@ export default function FlashCardStudy() {
         body: JSON.stringify({
           vocabularyId: currentVocab._id,
           quality: rating,
+          reviewEventId: `v1:${currentVocab._id}:${currentVocab.timesReviewed ?? 0}`,
           userId: 'anonymous'
         })
       });
 
       if (response.ok) {
+        const data = await response.json();
         // Update stats
-        setStats(prev => ({
-          ...prev,
-          studied: prev.studied + 1,
-          correct: rating >= 3 ? prev.correct + 1 : prev.correct,
-          incorrect: rating < 3 ? prev.incorrect + 1 : prev.incorrect,
-          streak: rating >= 3 ? prev.streak + 1 : 0
-        }));
+        if (!data.idempotent) {
+          setStats(prev => ({
+            ...prev,
+            studied: prev.studied + 1,
+            correct: rating >= 3 ? prev.correct + 1 : prev.correct,
+            incorrect: rating < 3 ? prev.incorrect + 1 : prev.incorrect,
+            streak: rating >= 3 ? prev.streak + 1 : 0
+          }));
+        }
+        setVocabularies(prev => prev.map(item => item._id === currentVocab._id
+          ? { ...item, timesReviewed: data.vocabulary?.timesReviewed ?? (item.timesReviewed ?? 0) + (data.idempotent ? 0 : 1) } : item));
 
         // Move to next card after a short delay
+        advancing = true;
         setTimeout(() => {
           handleNext();
+          reviewBusyRef.current = false;
         }, 1000);
       }
     } catch (error) {
       console.error('Error submitting review:', error);
+    } finally {
+      if (!advancing) reviewBusyRef.current = false;
     }
   };
 

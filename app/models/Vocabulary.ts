@@ -35,6 +35,7 @@ export interface IVocabulary extends Document {
   timesCorrect: number;
   timesIncorrect: number;
   lastReviewedAt?: Date;
+  lastReviewEventId?: string;
   isLearned: boolean;
 
   createdAt: Date;
@@ -80,6 +81,7 @@ const VocabularySchema = new Schema({
   timesCorrect: { type: Number, default: 0 },
   timesIncorrect: { type: Number, default: 0 },
   lastReviewedAt: { type: Date },
+  lastReviewEventId: { type: String },
   isLearned: { type: Boolean, default: false },
 }, {
   timestamps: true

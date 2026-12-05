@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -57,6 +57,7 @@ interface LearningStats {
 }
 
 export default function VocabularyLearning() {
+  const reviewBusyRef = useRef(false);
   const [vocabularies, setVocabularies] = useState<VocabularyItem[]>([]);
   const [dueVocabularies, setDueVocabularies] = useState<VocabularyItem[]>([]);
   const [currentVocab, setCurrentVocab] = useState<VocabularyItem | null>(null);
@@ -127,7 +128,8 @@ export default function VocabularyLearning() {
   };
 
   const submitReview = async (quality: number) => {
-    if (!currentVocab) return;
+    if (!currentVocab || reviewBusyRef.current) return;
+    reviewBusyRef.current = true;
 
     try {
       const response = await fetch('/api/vocabulary-review', {
@@ -136,14 +138,17 @@ export default function VocabularyLearning() {
         body: JSON.stringify({
           vocabularyId: currentVocab._id,
           quality,
+          reviewEventId: `v1:${currentVocab._id}:${currentVocab.timesReviewed ?? 0}`,
           userId: 'anonymous'
         })
       });
 
       const data = await response.json();
       if (data.success) {
+        setDueVocabularies(prev => prev.map(item => item._id === currentVocab._id
+          ? { ...item, timesReviewed: data.vocabulary?.timesReviewed ?? (item.timesReviewed ?? 0) + (data.idempotent ? 0 : 1) } : item));
         // Update session stats
-        setSessionStats(prev => ({
+        if (!data.idempotent) setSessionStats(prev => ({
           reviewed: prev.reviewed + 1,
           correct: prev.correct + (quality >= 3 ? 1 : 0),
           incorrect: prev.incorrect + (quality < 3 ? 1 : 0)
@@ -165,6 +170,8 @@ export default function VocabularyLearning() {
       }
     } catch (error) {
       console.error('Error submitting review:', error);
+    } finally {
+      reviewBusyRef.current = false;
     }
   };
 

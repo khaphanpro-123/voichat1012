@@ -3,7 +3,7 @@ jest.mock("@/lib/authOptions", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({ connectDB: jest.fn() }));
 jest.mock("@/lib/previewAccountGuard", () => ({ hasActivePreviewAccount: jest.fn(async () => true) }));
 jest.mock("@/app/models/Vocabulary", () => ({
-  __esModule: true, default: { findOne: jest.fn(), find: jest.fn() },
+  __esModule: true, default: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), find: jest.fn() },
 }));
 jest.mock("@/app/models/ReviewLog", () => ({
   __esModule: true, default: { create: jest.fn() },
@@ -40,6 +40,11 @@ describe("ordinary teaching vocabulary review ownership", () => {
     vocabulary = { _id: id, userId: owner, scheduler: "dart", timesReviewed: 1,
       timesCorrect: 1, timesIncorrect: 0, save: jest.fn() };
     model.findOne.mockResolvedValue(vocabulary);
+    model.findOneAndUpdate.mockImplementation(async (filter: any, update: any) => {
+      if (filter.userId !== owner || filter.timesReviewed !== vocabulary.timesReviewed) return null;
+      Object.assign(vocabulary, update.$set);
+      return vocabulary;
+    });
     model.find.mockImplementation((filter: any) => {
       query = filter;
       return { sort: () => ({ limit: () => ({ lean: async () => [] }) }) };
@@ -76,7 +81,10 @@ describe("ordinary teaching vocabulary review ownership", () => {
     expect(model.findOne).toHaveBeenCalledWith({ _id: id, userId: owner });
     expect(vocabulary.scheduler).toBe("sm2");
     expect(vocabulary.timesReviewed).toBe(2);
-    expect(vocabulary.save).toHaveBeenCalledTimes(1);
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.objectContaining({ userId: owner, timesReviewed: 1 }),
+      expect.objectContaining({ $set: expect.objectContaining({ timesReviewed: 2, scheduler: "sm2" }) }),
+      expect.objectContaining({ new: true }));
+    expect(vocabulary.save).not.toHaveBeenCalled();
     expect(ReviewLog.create).not.toHaveBeenCalled();
     expect(calculateNextReviewDart).not.toHaveBeenCalled();
   });
@@ -86,6 +94,57 @@ describe("ordinary teaching vocabulary review ownership", () => {
     const response = await POST(req({ vocabularyId: id, quality: 4, userId: "victim" }));
     expect(response.status).toBe(404);
     expect(vocabulary.save).not.toHaveBeenCalled();
+  });
+
+  it("does not count a sequential replay of the same review event twice", async () => {
+    const reviewEventId = `v1:${id}:1`;
+    const first = await POST(req({ vocabularyId: id, quality: 4, reviewEventId }));
+    const second = await POST(req({ vocabularyId: id, quality: 4, reviewEventId }));
+    expect(first.status).toBe(200);
+    expect((await first.json()).idempotent).toBe(false);
+    expect(second.status).toBe(200);
+    expect((await second.json()).idempotent).toBe(true);
+    expect(vocabulary.timesReviewed).toBe(2);
+    expect(model.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: owner, timesReviewed: 1, lastReviewEventId: { $ne: reviewEventId } }),
+      expect.anything(), expect.anything());
+  });
+
+  it("counts a new review event at the next version", async () => {
+    expect((await POST(req({ vocabularyId: id, quality: 4, reviewEventId: `v1:${id}:1` }))).status).toBe(200);
+    expect((await POST(req({ vocabularyId: id, quality: 5, reviewEventId: `v1:${id}:2` }))).status).toBe(200);
+    expect(vocabulary.timesReviewed).toBe(3);
+    expect(model.findOneAndUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects an event key for another word before DB access", async () => {
+    expect((await POST(req({ vocabularyId: id, quality: 4, reviewEventId: `v1:${owner}:1` }))).status).toBe(400);
+    expect(connectDB).not.toHaveBeenCalled();
+  });
+
+  it("accepts a header key and rejects conflicting header/body keys", async () => {
+    const reviewEventId = `v1:${id}:1`;
+    const headerRequest = new NextRequest("https://example.test/api/vocabulary-review", {
+      method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": reviewEventId },
+      body: JSON.stringify({ vocabularyId: id, quality: 4 }),
+    });
+    expect((await POST(headerRequest)).status).toBe(200);
+    const conflict = new NextRequest("https://example.test/api/vocabulary-review", {
+      method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": reviewEventId },
+      body: JSON.stringify({ vocabularyId: id, quality: 4, reviewEventId: `v1:${id}:2` }),
+    });
+    expect((await POST(conflict)).status).toBe(400);
+  });
+
+  it("returns replay when an identical event wins the atomic update race", async () => {
+    const reviewEventId = `v1:${id}:1`;
+    model.findOneAndUpdate.mockResolvedValueOnce(null);
+    model.findOne.mockResolvedValueOnce({ ...vocabulary, timesReviewed: 1 })
+      .mockResolvedValueOnce({ ...vocabulary, timesReviewed: 2, lastReviewEventId: reviewEventId });
+    const response = await POST(req({ vocabularyId: id, quality: 4, reviewEventId }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).idempotent).toBe(true);
   });
 
   it.each(["dart", "carts", "unknown", null])("rejects a client-selected research scheduler %s", async (scheduler) => {
