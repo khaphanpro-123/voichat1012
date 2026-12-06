@@ -19,6 +19,8 @@ describe("public teaching surface evidence boundaries", () => {
 
   it("labels the DART expert details as a fixed demo rather than an approved amendment", () => {
     const page = source("app/dashboard-new/dart-lab/page.tsx");
+    expect(page).toContain("Difficulty-Adaptive Retrieval Timing");
+    expect(page).not.toContain("Difficulty-Aware half-life Regression");
     expect(page).toContain("Đây không phải cấu hình nghiên cứu đã được phê duyệt");
     expect(page).not.toContain("Amendment #A-002");
   });

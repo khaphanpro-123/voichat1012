@@ -391,7 +391,7 @@ export default function DartLabPage() {
                    style={{ background: C.purpleLight, border: `2px solid ${C.purple}` }}>
             <div className="font-bold text-sm mb-2" style={{ color: C.purpleDark }}>Chế độ chuyên gia — chi tiết thuật toán</div>
             <ul className="text-xs space-y-1" style={{ color: C.grayText }}>
-              <li>• DART = <b>Difficulty-Aware half-life Regression</b> — mở rộng HLR (Settles &amp; Meeder 2016) bằng tham số α cho độ khó retrieval.</li>
+              <li>• DART = <b>Difficulty-Adaptive Retrieval Timing</b> — prototype mở rộng HLR (Settles &amp; Meeder 2016) bằng tham số α cho độ khó retrieval.</li>
               <li>• Bản demo dùng một feature vector 6 chiều cố định: [bias, CEFR, tần suất từ, độ chính xác giả định, số lần ôn giả định, điểm tổng hợp giả định]. Đây không phải cấu hình nghiên cứu đã được phê duyệt.</li>
               <li>• Công thức: h = 2<sup>θ·x</sup> · exp(α · φ(d)); φ ∈ {"{0, 0.33, 0.66, 1.0}"} cho 4 dạng retrieval.</li>
               <li>• Kế hoạch nghiên cứu dự kiến so sánh SM-2 / HLR / DART; chưa có tuyển người tham gia hay kết quả được xác minh tại đây.</li>
