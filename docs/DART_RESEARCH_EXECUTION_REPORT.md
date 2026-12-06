@@ -661,6 +661,40 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   result was produced. This is a configuration-preparation UI, not evidence of
   learning effectiveness and not a self-service production configuration tool.
 
+### 2026-12-06 — public teaching surface evidence/auth audit: PASS (source/test scope)
+
+- Read-only production smoke evidence supplied to this run showed `/` and both
+  auth pages returning `200`, protected dashboard/chat/teaching-review/DART Lab
+  pages redirecting guests with `307`, and unauthenticated vocabulary/teaching
+  APIs returning `401`. These status codes verify public route guards only; they
+  are not an authenticated database or learning-flow test.
+- Commit `f3b6c60979baf969b94bac6c05173f6d5c3f5e59` replaces stale registration
+  content about child-development assessment, L2-BRAIN, automated expert
+  analysis, and an unrelated video background with VietTalk teaching content.
+  The registration form now uses semantic submit, linked labels/inputs,
+  autocomplete, alert semantics, and labelled password-visibility controls.
+  Nonexistent `/terms` and `/privacy` links were removed without inventing a
+  legal policy.
+- The same commit removes the unsupported learner-facing `Amendment #A-002`
+  statement from DART Lab. Follow-up commit
+  `240ecd1cf0768940bf71b88f52f4e0dc112abbbd` uses the protocol's canonical
+  expansion, `Difficulty-Adaptive Retrieval Timing`, and keeps the feature
+  vector explicitly fixed/demo-only.
+- Root focused verification exited `0`: 5 suites / 43 tests passed over public
+  teaching boundaries, no-paid policy, scheduler route, three-decision route,
+  and operator route. The independent reviewer expanded this to 7 suites / 61
+  passing tests and found no remaining P0/P1. `git diff --check` exited `0`.
+- Root's final independent `npm run build` exited `0` and generated 163 pages.
+  The build remained slow on the shared Windows worktree and explicitly skipped
+  type validation/linting. Full TypeScript still has baseline debt; reviewer
+  found zero diagnostics matching the changed files.
+- **Remaining governance blocker:** removing broken links does not create real
+  terms/privacy or a school-approved minor-learner data notice. Those documents
+  require project owner/school review before open registration for minors.
+- **Scope limit:** no new Preview/production deployment, authenticated browser
+  session, database operation, learner record, participant, approval, or study
+  result was created. Production was not modified by this source audit.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
