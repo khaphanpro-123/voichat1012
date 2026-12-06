@@ -1,104 +1,38 @@
 import { RegisterForm } from "@/components/auth/register-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { Heart, UserPlus, Calendar, Brain, FileText } from "lucide-react";
+import { BookOpen, CheckCircle2 } from "lucide-react";
 
-// Mảng dữ liệu cho các bước
-const steps = [
-  {
-    icon: UserPlus,
-    title: "Đăng ký tài khoản",
-    description: "Tạo tài khoản và thêm thông tin cơ bản về trẻ của bạn một cách dễ dàng và nhanh chóng.",
-    step: "01",
-  },
-  {
-    icon: Calendar,
-    title: "Thực hiện đánh giá hàng ngày",
-    description: "Hoàn thành các bài test ngắn, thú vị về hành vi và phát triển của trẻ mỗi ngày.",
-    step: "02",
-  },
-  {
-    icon: Brain,
-    title: "Phân tích dữ liệu thông minh",
-    description: "Hệ thống sẽ tự động phân tích dữ liệu để đưa ra đánh giá chính xác.",
-    step: "03",
-  },
-  {
-    icon: FileText,
-    title: "Nhận kết quả và hướng dẫn",
-    description: "Xem báo cáo chi tiết, nhận các bài tập cá nhân hóa và tư vấn từ chuyên gia.",
-    step: "04",
-  },
+const benefits = [
+  "Lưu kho từ vựng của riêng bạn",
+  "Mở bài ôn dạy học khi từ đến hạn",
+  "Theo dõi tiến độ trong tài khoản cá nhân",
 ];
 
 export default function RegisterPage() {
-  return (
-    <div className="relative min-h-screen flex items-center justify-center p-4">
-      {/* Video nền */}
-       {/* Video nền */}
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
-        className="absolute inset-0 w-full h-full object-cover z-0"
-      >
-        <source src="/video_register.mp4" type="video/mp4" />
-      </video>
-
-      {/* Lớp phủ (Overlay) */}
-      <div className="absolute inset-0 bg-black/40 z-0" />
-
-      {/* Container chứa nội dung chính */}
-      <div className="relative z-20 w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 items-stretch">
-        {/* Cột trái: Sơ đồ 4 bước theo chiều dọc */}
-        <div className="hidden md:flex flex-col items-center justify-center p-6 rounded-lg bg-background/80 shadow-xl border border-border">
-          <div className="text-center mb-6">
-            <h2 className="text-3xl font-bold text-foreground">Quy trình 4 bước đơn giản</h2>
-            <p className="mt-2 text-muted-foreground max-w-sm mx-auto">
-              Bắt đầu hành trình đồng hành cùng con với một quy trình khoa học, hiệu quả và hoàn toàn tự động.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-6 w-full">
-            {steps.map((item, index) => (
-              <div key={index} className="flex flex-col items-center text-center">
-                <div className="relative z-10 flex items-center justify-center w-12 h-12 rounded-full bg-green-500 text-white font-bold text-xl ring-4 ring-green-100 dark:ring-green-900 shadow-lg">
-                  <item.icon className="w-6 h-6" />
-                </div>
-                <div className="mt-4">
-                  <h3 className="text-lg font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+  return <main className="vt-page grid min-h-screen lg:grid-cols-[1fr_1fr]">
+    <section className="flex min-w-0 items-center px-4 py-10 sm:px-8 lg:justify-center">
+      <div className="min-w-0 w-full max-w-lg">
+        <Link href="/" className="mb-8 inline-flex min-h-11 items-center gap-3 rounded-lg text-[#14243f]">
+          <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#304a84] text-white"><BookOpen size={22} /></span>
+          <span className="text-xl font-bold">VietTalk</span>
+        </Link>
+        <div className="vt-card p-6 sm:p-8">
+          <p className="vt-kicker">Bắt đầu học</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f]">Tạo tài khoản VietTalk</h1>
+          <p className="vt-muted mb-7 mt-2">Tạo tài khoản cá nhân để lưu từ vựng và tiếp tục các hoạt động dạy học.</p>
+          <RegisterForm />
+          <p className="vt-muted mt-7 border-t border-[#d9e3ee] pt-6 text-center text-sm">Đã có tài khoản? <Link href="/auth/login" className="font-bold text-[#304a84] underline underline-offset-4">Đăng nhập</Link></p>
         </div>
-
-        {/* Cột phải: Khung đăng ký */}
-        <div className="flex flex-col justify-center">
-          <Card className="w-full h-full bg-background/80">
-            <CardHeader className="text-center">
-              <Link href="/" className="md:hidden inline-flex items-center space-x-2 mb-4">
-                <Heart className="h-8 w-8 text-primary" />
-                <span className="text-2xl font-bold text-foreground">L2-BRAIN</span>
-              </Link>
-              <CardTitle className="text-2xl">Đăng ký tài khoản</CardTitle>
-              <CardDescription>Tạo tài khoản để bắt đầu học tiếng Anh</CardDescription>
-            </CardHeader>
-            <CardContent className="h-full flex flex-col justify-between">
-              <RegisterForm />
-              <div className="text-center mt-6">
-                <p className="text-sm text-muted-foreground">
-                  Đã có tài khoản?{" "}
-                  <Link href="/auth/login" className="text-primary hover:underline">
-                    Đăng nhập
-                  </Link>
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <p className="vt-muted mt-5 text-center text-xs">Không nhập thông tin nhạy cảm hoặc dữ liệu nghiên cứu vào hồ sơ tài khoản.</p>
       </div>
-    </div>
-  );
+    </section>
+    <aside className="hidden bg-[radial-gradient(circle_at_75%_20%,#268ca2,transparent_40%),linear-gradient(160deg,#14243f,#304a84)] px-12 py-16 text-white lg:flex lg:flex-col lg:justify-center">
+      <div className="mx-auto max-w-lg">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-[#a8e8df]">Không gian học tiếng Anh</p>
+        <h2 className="mt-4 text-4xl font-bold leading-tight">Từ mới, bài ôn và tiến độ ở cùng một nơi.</h2>
+        <p className="mt-5 text-lg leading-relaxed text-[#e0eaf4]">VietTalk hỗ trợ hoạt động dạy học hiện có. Trang đăng ký không phải biểu mẫu tuyển người tham gia nghiên cứu.</p>
+        <div className="mt-10 space-y-5">{benefits.map((item) => <div key={item} className="flex items-center gap-3"><CheckCircle2 aria-hidden="true" className="shrink-0 text-[#9be5d8]" /><span>{item}</span></div>)}</div>
+      </div>
+    </aside>
+  </main>;
 }

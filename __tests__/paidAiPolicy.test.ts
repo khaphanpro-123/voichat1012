@@ -87,6 +87,17 @@ describe("no-paid teaching deployment policy", () => {
     }
   });
 
+  it.each(["/dashboard-new", "/dashboard-new/chat", "/dashboard-new/teaching-review", "/dashboard-new/dart-lab"])
+  ("redirects guests and admits authenticated teaching users for %s", async (route) => {
+    const tokenMock = getToken as jest.Mock;
+    tokenMock.mockResolvedValueOnce(null);
+    expect(await middleware(request(route))).toMatchObject({
+      kind: "redirect", url: `https://example.test/auth/login`,
+    });
+    tokenMock.mockResolvedValueOnce({ role: "user" });
+    expect(await middleware(request(route))).toMatchObject({ kind: "next" });
+  });
+
   it("keeps research routes closed independently of the paid AI switch", async () => {
     process.env.PAID_AI_DISABLED = "true";
     delete process.env.DART_RESEARCH_ENABLED;
