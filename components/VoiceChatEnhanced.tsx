@@ -381,8 +381,8 @@ export default function VoiceChatEnhanced() {
           {/* Main bubble */}
           <div className={`rounded-2xl p-4 ${
             msg.role === "user" 
-              ? "bg-gradient-to-r from-pink-500 to-violet-500 text-white shadow-lg shadow-pink-500/20" 
-              : "bg-white/10 text-white border border-white/10"
+              ? "bg-[#304a84] text-white shadow-sm"
+              : "vt-card text-[#14243f]"
           }`}>
             {msg.role === "assistant" ? (
               <motion.p
@@ -403,7 +403,7 @@ export default function VoiceChatEnhanced() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
-                className="text-white/70 mt-2 pt-2 border-t border-white/20 italic"
+                className="mt-2 border-t border-[#d9e3ee] pt-2 italic text-[#52647b]"
               >
                  {enhanced.vietnamese}
               </motion.p>
@@ -416,7 +416,7 @@ export default function VoiceChatEnhanced() {
               {/* Play English */}
               <button 
                 onClick={() => speakSingle(enhanced.english)}
-                className="flex items-center gap-1 px-3 py-1.5 bg-white/10 text-white/80 rounded-lg text-sm hover:bg-white/20"
+                className="vt-button vt-button-secondary gap-1 px-3 py-1.5 text-sm"
               >
                 <Volume2 className="w-4 h-4" /> 
               </button>
@@ -424,7 +424,7 @@ export default function VoiceChatEnhanced() {
               {/* Expand/Collapse details */}
               <button 
                 onClick={() => toggleExpand(msg.id)}
-                className="flex items-center gap-1 px-3 py-1.5 bg-blue-500/30 text-blue-300 rounded-lg text-sm hover:bg-blue-500/40"
+                className="vt-button vt-button-secondary gap-1 px-3 py-1.5 text-sm"
               >
                 <Sparkles className="w-4 h-4" />
                 {isExpanded ? "Ẩn" : "Chi tiết"}
@@ -444,37 +444,37 @@ export default function VoiceChatEnhanced() {
               >
                 {/* Grammar Structure - Compact */}
                 {enhanced.grammarStructure && (
-                  <div className="bg-purple-500/20 border border-purple-500/30 rounded-xl p-3">
+                  <div className="rounded-xl border border-[#c7d8ea] bg-[#edf4fb] p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <Languages className="w-4 h-4 text-purple-400" />
-                      <h4 className="font-bold text-purple-300 text-sm">Ngữ pháp</h4>
+                      <Languages className="w-4 h-4 text-[#304a84]" />
+                      <h4 className="text-sm font-bold text-[#304a84]">Ngữ pháp</h4>
                     </div>
-                    <p className="text-lg font-mono text-white mb-1">{enhanced.grammarStructure.pattern}</p>
-                    <p className="text-white/70 text-xs">{enhanced.grammarStructure.explanation}</p>
-                    <p className="text-white/50 text-xs"> {enhanced.grammarStructure.explanationVi}</p>
+                    <p className="mb-1 font-mono text-lg text-[#14243f]">{enhanced.grammarStructure.pattern}</p>
+                    <p className="text-xs text-[#52647b]">{enhanced.grammarStructure.explanation}</p>
+                    <p className="text-xs text-[#66788f]"> {enhanced.grammarStructure.explanationVi}</p>
                   </div>
                 )}
 
                 {/* Vocabulary - Compact */}
                 {enhanced.vocabulary && enhanced.vocabulary.length > 0 && (
-                  <div className="bg-green-500/20 border border-green-500/30 rounded-xl p-3">
+                  <div className="rounded-xl border border-[#b9ddcf] bg-[#edf8f4] p-3">
                     <div className="flex items-center gap-2 mb-2">
-                      <BookOpen className="w-4 h-4 text-green-400" />
-                      <h4 className="font-bold text-green-300 text-sm">Từ vựng</h4>
+                      <BookOpen className="w-4 h-4 text-[#0f766e]" />
+                      <h4 className="text-sm font-bold text-[#0f766e]">Từ vựng</h4>
                       {autoSave && <span className="text-xs bg-green-500/30 px-1.5 py-0.5 rounded text-green-300"></span>}
                     </div>
                     <div className="space-y-1.5">
                       {enhanced.vocabulary.map((v, i) => (
-                        <div key={i} className="flex items-center gap-2 bg-white/5 rounded-lg px-2 py-1.5">
+                        <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-2 py-1.5">
                           <button 
                             onClick={() => speakSingle(v.word)}
-                            className="p-1 hover:bg-white/20 rounded"
+                            className="rounded p-1 hover:bg-[#edf4fb]"
                           >
-                            <Volume2 className="w-3 h-3 text-white/60" />
+                            <Volume2 className="w-3 h-3 text-[#52647b]" />
                           </button>
-                          <span className="font-bold text-white text-sm">{v.word}</span>
-                          <span className="text-white/40 text-xs">({v.partOfSpeech})</span>
-                          <span className="text-green-300 text-sm">= {v.meaning}</span>
+                          <span className="text-sm font-bold text-[#14243f]">{v.word}</span>
+                          <span className="text-xs text-[#66788f]">({v.partOfSpeech})</span>
+                          <span className="text-sm text-[#0f766e]">= {v.meaning}</span>
                         </div>
                       ))}
                     </div>
@@ -491,21 +491,23 @@ export default function VoiceChatEnhanced() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex flex-col">
+      <div className="vt-shell flex min-h-full flex-col bg-[linear-gradient(180deg,#f7fbfd,#eef5f8)]">
         {/* Header */}
-        <div className="bg-black/20 backdrop-blur-sm border-b border-white/10 px-4 py-3">
+        <header className="border-b border-[#d9e3ee] bg-white px-4 py-4">
           <div className="max-w-4xl mx-auto flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-yellow-400" />
-                English Voice Chat
+              <p className="vt-kicker">Luyện hội thoại</p>
+              <h1 className="flex items-center gap-2 text-xl font-bold text-[#14243f]">
+                <Sparkles className="w-5 h-5 text-[#0e7490]" />
+                Hội thoại tiếng Anh
               </h1>
-              <p className="text-white/60 text-sm">Học tiếng Anh qua hội thoại với AI</p>
+              <p className="text-sm text-[#52647b]">Luyện nghe, nói và ghi lại từ vựng trong một phiên học.</p>
             </div>
             <div className="flex items-center gap-2">
               <button 
                 onClick={() => setShowSavedPanel(!showSavedPanel)}
-                className="p-2 bg-white/10 text-white/80 rounded-lg hover:bg-white/20 relative"
+                aria-label="Mở từ vựng đã lưu"
+                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d9e3ee] bg-white text-[#304a84] hover:bg-[#edf4fb]"
               >
                 <List className="w-5 h-5" />
                 {savedVocabulary.length > 0 && (
@@ -516,22 +518,23 @@ export default function VoiceChatEnhanced() {
               </button>
               <button 
                 onClick={() => setShowSettings(!showSettings)}
-                className="p-2 bg-white/10 text-white/80 rounded-lg hover:bg-white/20"
+                aria-label="Mở cài đặt hội thoại"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d9e3ee] bg-white text-[#304a84] hover:bg-[#edf4fb]"
               >
                 <Settings className="w-5 h-5" />
               </button>
             </div>
           </div>
-        </div>
+        </header>
 
         {/* Error */}
         {error && (
           <div className="max-w-4xl mx-auto px-4 mt-4">
-            <div className="bg-red-500/20 border border-red-500/50 rounded-xl p-3 flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-red-400" />
-              <p className="text-red-300 text-sm">{error}</p>
-              <button onClick={() => setError(null)} className="ml-auto">
-                <X className="w-4 h-4 text-red-400" />
+            <div role="alert" className="vt-status-danger flex items-center gap-2 rounded-xl p-3">
+              <AlertCircle className="w-5 h-5" />
+              <p className="text-sm">{error}</p>
+              <button type="button" aria-label="Đóng thông báo lỗi" onClick={() => setError(null)} className="ml-auto min-h-11 min-w-11 rounded-lg">
+                <X className="mx-auto w-4 h-4" />
               </button>
             </div>
           </div>
@@ -546,9 +549,9 @@ export default function VoiceChatEnhanced() {
               exit={{ opacity: 0, y: -20 }}
               className="max-w-4xl mx-auto px-4 mt-4"
             >
-              <div className="bg-green-500/20 border border-green-500/50 rounded-xl p-3 flex items-center gap-2">
-                <Check className="w-5 h-5 text-green-400" />
-                <p className="text-green-300 text-sm">{saveNotification}</p>
+              <div role="status" className="vt-status-success flex items-center gap-2 rounded-xl p-3">
+                <Check className="w-5 h-5" />
+                <p className="text-sm">{saveNotification}</p>
               </div>
             </motion.div>
           )}
@@ -563,15 +566,16 @@ export default function VoiceChatEnhanced() {
               exit={{ opacity: 0, height: 0 }}
               className="max-w-4xl mx-auto px-4 mt-4"
             >
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
-                <h3 className="font-bold text-white mb-4"> Cài đặt</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <section aria-labelledby="voice-settings-title" className="vt-card rounded-xl p-4">
+                <h2 id="voice-settings-title" className="mb-4 font-bold text-[#14243f]">Cài đặt hội thoại</h2>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
                   <div>
-                    <label className="text-white/70 text-sm">Trình độ</label>
+                    <label htmlFor="voice-level" className="text-sm text-[#52647b]">Trình độ</label>
                     <select 
                       value={level} 
                       onChange={(e) => setLevel(e.target.value)}
-                      className="w-full mt-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white"
+                      id="voice-level"
+                      className="vt-input mt-1 w-full px-3 py-2"
                     >
                       <option value="A1">A1 - Beginner</option>
                       <option value="A2">A2 - Elementary</option>
@@ -580,14 +584,14 @@ export default function VoiceChatEnhanced() {
                     </select>
                   </div>
                   <div>
-                    <label className="text-white/70 text-sm">Giọng đọc</label>
+                    <span className="text-sm text-[#52647b]">Giọng đọc</span>
                     <div className="flex gap-2 mt-1">
                       <button
                         onClick={() => setVoiceAccent("US")}
                         className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${
                           voiceAccent === "US" 
-                            ? "bg-blue-500 text-white" 
-                            : "bg-white/10 text-white/70 hover:bg-white/20"
+                            ? "bg-[#304a84] text-white"
+                            : "border border-[#d9e3ee] bg-white text-[#52647b] hover:bg-[#edf4fb]"
                         }`}
                       >
                          Mỹ
@@ -596,8 +600,8 @@ export default function VoiceChatEnhanced() {
                         onClick={() => setVoiceAccent("UK")}
                         className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${
                           voiceAccent === "UK" 
-                            ? "bg-blue-500 text-white" 
-                            : "bg-white/10 text-white/70 hover:bg-white/20"
+                            ? "bg-[#304a84] text-white"
+                            : "border border-[#d9e3ee] bg-white text-[#52647b] hover:bg-[#edf4fb]"
                         }`}
                       >
                          Anh
@@ -605,7 +609,7 @@ export default function VoiceChatEnhanced() {
                     </div>
                   </div>
                   <div>
-                    <label className="text-white/70 text-sm">Tốc độ: {speakingSpeed}x</label>
+                    <label htmlFor="voice-speed" className="text-sm text-[#52647b]">Tốc độ: {speakingSpeed}x</label>
                     <input 
                       type="range" 
                       min="0.5" 
@@ -613,11 +617,12 @@ export default function VoiceChatEnhanced() {
                       step="0.1"
                       value={speakingSpeed}
                       onChange={(e) => setSpeakingSpeed(parseFloat(e.target.value))}
-                      className="w-full mt-2"
+                      id="voice-speed"
+                      className="mt-2 w-full"
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <label className="flex items-center gap-2 text-white/70 text-sm cursor-pointer">
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-[#52647b]">
                       <input 
                         type="checkbox" 
                         checked={autoSpeak} 
@@ -626,7 +631,7 @@ export default function VoiceChatEnhanced() {
                       />
                       Tự động phát âm
                     </label>
-                    <label className="flex items-center gap-2 text-white/70 text-sm cursor-pointer">
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-[#52647b]">
                       <input 
                         type="checkbox" 
                         checked={autoSave} 
@@ -637,7 +642,7 @@ export default function VoiceChatEnhanced() {
                     </label>
                   </div>
                 </div>
-              </div>
+              </section>
             </motion.div>
           )}
         </AnimatePresence>
@@ -649,35 +654,38 @@ export default function VoiceChatEnhanced() {
               initial={{ opacity: 0, x: 300 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 300 }}
-              className="fixed right-0 top-0 h-full w-80 bg-slate-900/95 backdrop-blur-sm border-l border-white/10 z-50 overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="saved-vocabulary-title"
+              className="fixed right-0 top-0 z-50 h-full w-full max-w-80 overflow-y-auto border-l border-[#d9e3ee] bg-white shadow-xl"
             >
               <div className="p-4">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold text-white"> Từ vựng đã lưu</h3>
-                  <button onClick={() => setShowSavedPanel(false)}>
-                    <X className="w-5 h-5 text-white/60" />
+                  <h2 id="saved-vocabulary-title" className="font-bold text-[#14243f]">Từ vựng đã lưu</h2>
+                  <button type="button" aria-label="Đóng từ vựng đã lưu" onClick={() => setShowSavedPanel(false)} className="min-h-11 min-w-11 rounded-lg">
+                    <X className="mx-auto w-5 h-5 text-[#52647b]" />
                   </button>
                 </div>
 
                 {/* Vocabulary */}
                 <div>
-                  <h4 className="text-green-400 font-medium mb-2 flex items-center gap-2">
+                  <h3 className="mb-2 flex items-center gap-2 font-medium text-[#0f766e]">
                     <BookOpen className="w-4 h-4" /> Từ vựng ({savedVocabulary.length})
-                  </h4>
+                  </h3>
                   <div className="space-y-2 max-h-[70vh] overflow-y-auto">
                     {savedVocabulary.length === 0 ? (
-                      <p className="text-white/40 text-sm">Chưa có từ vựng nào</p>
+                      <p className="text-sm text-[#52647b]">Chưa có từ vựng nào</p>
                     ) : (
                       savedVocabulary.slice(0, 30).map((v, i) => (
-                        <div key={i} className="bg-white/5 rounded-lg p-2 flex items-center gap-2">
+                        <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#edf4fb] p-2">
                           <button 
                             onClick={() => speakSingle(v.word)}
-                            className="p-1 hover:bg-white/10 rounded"
+                            className="rounded p-1 hover:bg-white"
                           >
-                            <Volume2 className="w-3 h-3 text-white/40" />
+                            <Volume2 className="w-3 h-3 text-[#52647b]" />
                           </button>
-                          <span className="text-white font-medium">{v.word}</span>
-                          <span className="text-green-400 text-sm">= {v.meaning}</span>
+                          <span className="font-medium text-[#14243f]">{v.word}</span>
+                          <span className="text-sm text-[#0f766e]">= {v.meaning}</span>
                         </div>
                       ))
                     )}
@@ -695,10 +703,10 @@ export default function VoiceChatEnhanced() {
             
             {isProcessing && (
               <div className="flex justify-start">
-                <div className="bg-white/10 rounded-2xl px-4 py-3">
+                <div className="vt-card rounded-2xl px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Loader2 className="w-5 h-5 text-white/70 animate-spin" />
-                    <span className="text-white/70">Đang xử lý...</span>
+                    <Loader2 className="w-5 h-5 animate-spin text-[#304a84] motion-reduce:animate-none" />
+                    <span className="text-[#52647b]">Đang xử lý…</span>
                   </div>
                 </div>
               </div>
@@ -709,17 +717,17 @@ export default function VoiceChatEnhanced() {
         </div>
 
         {/* Input Area */}
-        <div className="bg-black/20 backdrop-blur-sm border-t border-white/10 p-4">
+        <div className="sticky bottom-0 border-t border-[#d9e3ee] bg-white/95 p-4 backdrop-blur-sm">
           <div className="max-w-4xl mx-auto">
             {/* Transcript */}
             {currentTranscript && (
-              <div className="mb-3 bg-white/10 rounded-xl p-3 text-center">
-                <p className="text-white">{currentTranscript}</p>
+              <div className="mb-3 rounded-xl bg-[#edf4fb] p-3 text-center">
+                <p className="text-[#14243f]">{currentTranscript}</p>
               </div>
             )}
 
             {/* Status */}
-            <p className="text-white/60 text-sm text-center mb-3">
+            <p aria-live="polite" className="mb-3 text-center text-sm text-[#52647b]">
               {isListening ? " Đang nghe... (tự động gửi khi bạn ngừng nói)" 
                 : isSpeaking ? " Đang phát âm thanh..."
                 : "Nhấn mic để nói hoặc gõ tin nhắn"}
@@ -745,7 +753,7 @@ export default function VoiceChatEnhanced() {
                   className={`relative w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all ${
                     isListening 
                       ? "bg-red-500 ring-4 ring-red-500/40" 
-                      : "bg-gradient-to-br from-pink-500 to-violet-500 hover:from-pink-400 hover:to-violet-400"
+                      : "bg-[#304a84] hover:bg-[#243b70]"
                   } ${(isProcessing || isSpeaking) ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   {isListening ? <MicOff className="w-7 h-7 text-white" /> : <Mic className="w-7 h-7 text-white" />}
@@ -754,7 +762,8 @@ export default function VoiceChatEnhanced() {
               
               <button 
                 onClick={isSpeaking ? stopSpeaking : () => messages.length > 0 && messages[messages.length - 1].enhancedResponse && speakEnhanced(messages[messages.length - 1].enhancedResponse!)}
-                className="p-3 bg-white/10 text-white/80 rounded-full hover:bg-white/20 transition-colors"
+                aria-label={isSpeaking ? "Dừng phát âm thanh" : "Phát lại phản hồi gần nhất"}
+                className="rounded-full border border-[#d9e3ee] bg-white p-3 text-[#304a84] transition-colors hover:bg-[#edf4fb]"
               >
                 {isSpeaking ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
               </button>
@@ -779,13 +788,15 @@ export default function VoiceChatEnhanced() {
                 type="text" 
                 value={textInput} 
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder="Hoặc gõ tin nhắn bằng tiếng Anh..."
-                className="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40"
+                aria-label="Tin nhắn tiếng Anh"
+                placeholder="Hoặc gõ tin nhắn bằng tiếng Anh…"
+                className="vt-input min-w-0 flex-1 rounded-xl px-4 py-3"
               />
               <button 
                 type="submit" 
                 disabled={!textInput.trim() || isProcessing}
-                className="px-6 py-3 bg-gradient-to-r from-pink-500 to-violet-500 text-white rounded-xl disabled:opacity-50 flex items-center gap-2"
+                aria-label="Gửi tin nhắn"
+                className="vt-button vt-button-primary flex gap-2 px-5 py-3 disabled:opacity-50"
               >
                 <Send className="w-5 h-5" />
               </button>

@@ -11,7 +11,7 @@
  *   5. Kết luận trên UI?
  *   6. Tôi phải làm gì?
  *
- * Palette Duolingo giữ nguyên (D-011). Chi tiết thuật toán vào "Chế độ chuyên gia".
+ * Uses the shared VietTalk design system. Chi tiết thuật toán vào "Chế độ chuyên gia".
  */
 
 import { useEffect, useState } from "react";
@@ -63,18 +63,11 @@ function Mascot({ size = 120, mood = "happy" }: { size?: number; mood?: "happy" 
 }
 
 function BigCTA({ href, onClick, children, color = "green", size = "lg" }: any) {
-  const palette: Record<string, { bg: string; shadow: string; text: string }> = {
-    green:  { bg: C.green, shadow: C.greenDark, text: "white" },
-    blue:   { bg: C.blue, shadow: C.blueDark, text: "white" },
-    yellow: { bg: C.yellow, shadow: C.yellowDark, text: C.grayText },
-    white:  { bg: "white", shadow: C.grayBorder, text: C.grayText },
-  };
-  const p = palette[color];
-  const sz = size === "xl" ? "text-xl px-10 py-5" : size === "lg" ? "text-lg px-8 py-4" : "text-base px-6 py-3";
-  const cls = `${sz} inline-flex min-h-11 max-w-full items-center justify-center rounded-2xl text-center font-bold uppercase tracking-wide transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 motion-reduce:transform-none motion-reduce:transition-none active:translate-y-1 active:shadow-none`;
-  const style = { background: p.bg, color: p.text, boxShadow: `0 4px 0 ${p.shadow}`, border: `2px solid ${p.shadow}` } as React.CSSProperties;
-  if (href) return <Link href={href} className={cls} style={style}>{children}</Link>;
-  return <button onClick={onClick} className={cls} style={style}>{children}</button>;
+  const variant = color === "white" || color === "yellow" ? "vt-button-secondary" : "vt-button-primary";
+  const sz = size === "xl" ? "text-lg px-8 py-4" : size === "lg" ? "text-base px-6 py-3" : "text-sm px-5 py-2.5";
+  const cls = `vt-button ${variant} ${sz} min-h-11 max-w-full text-center motion-reduce:transform-none motion-reduce:transition-none`;
+  if (href) return <Link href={href} className={cls}>{children}</Link>;
+  return <button type="button" onClick={onClick} className={cls}>{children}</button>;
 }
 
 // Icons — simple SVG, no emoji
@@ -123,25 +116,23 @@ export default function DartLabPage() {
 
   return (
     <DashboardLayout>
-      <div className="vt-shell mx-auto max-w-3xl min-w-0 space-y-10 px-4 py-6 sm:p-6">
+      <div className="vt-shell mx-auto max-w-5xl min-w-0 space-y-8 px-4 py-6 sm:p-8">
 
-        <div role="status" className="rounded-2xl p-4 font-semibold" style={{ background: C.yellowLight, color: C.grayText, border: `2px solid ${C.yellowDark}` }}>
-          MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh hay kết quả nghiên cứu. Trang ôn từ dạy học có quy tắc thử nghiệm riêng và không tạo dữ liệu nghiên cứu.
+        <div role="status" className="vt-status-warning rounded-2xl p-4 font-semibold">
+          Mô phỏng kỹ thuật — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh hay kết quả nghiên cứu. Trang ôn từ dạy học có quy tắc thử nghiệm riêng và không tạo dữ liệu nghiên cứu.
         </div>
 
         {/* ── 1. HERO — DART là gì + tác dụng + CTA duy nhất ────────────────── */}
-        <section className="rounded-3xl p-8"
-                 style={{ background: `linear-gradient(135deg, ${C.blueLight}, ${C.greenLight})`,
-                          border: `2px solid ${C.blue}` }}>
+        <section className="vt-card overflow-hidden bg-[linear-gradient(135deg,#ffffff,#e8f3f6)] p-6 sm:p-8">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <Mascot size={140} mood="wave" />
             <div className="flex-1 text-center md:text-left">
-              <div className="text-3xl md:text-4xl font-black leading-tight" style={{ color: C.grayText }}>
-                Học từ vựng thông minh với <span style={{ color: C.blueDark }}>DART</span>
-              </div>
-              <div className="text-base md:text-lg mt-2" style={{ color: C.grayText, opacity: 0.85 }}>
+              <h1 className="vt-title text-3xl leading-tight md:text-4xl">
+                Khám phá lịch ôn với <span className="text-[#0e7490]">DART</span>
+              </h1>
+              <p className="vt-subtitle mt-3 text-base md:text-lg">
                 Xem ý tưởng chọn <b>từ cần ôn</b> và <b>thời điểm ôn</b> qua ví dụ mô phỏng.
-              </div>
+              </p>
               <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
                 <BigCTA href="/dashboard-new/teaching-review" color="blue" size="lg">
                   Thử ôn từ dạy học →
@@ -155,18 +146,17 @@ export default function DartLabPage() {
               </div>
             </div>
           </div>
-          <label className="mt-6 flex min-h-11 cursor-pointer items-center justify-center gap-3 text-sm md:justify-start"
-                 style={{ color: C.grayText }}>
+          <label className="mt-6 flex min-h-11 cursor-pointer items-center justify-center gap-3 text-sm text-[#52647b] md:justify-start">
             <input type="checkbox" checked={expert} onChange={(e) => setExpert(e.target.checked)}
                    className="h-5 w-5" />
-            Chế độ chuyên gia (hiện chi tiết thuật toán)
+            Hiện chi tiết kỹ thuật của mô phỏng
           </label>
         </section>
 
         {/* ── 2. WHAT — DART giúp bạn 3 việc ────────────────── */}
         <section>
           <div className="text-center mb-6">
-            <div className="text-2xl font-black" style={{ color: C.grayText }}>DART giúp bạn 3 việc</div>
+            <h2 className="vt-title text-2xl">DART minh họa 3 quyết định</h2>
           </div>
           <div className="grid md:grid-cols-3 gap-4">
             {[
@@ -180,12 +170,11 @@ export default function DartLabPage() {
                 body: "Bản mô phỏng minh họa nhiều dạng bài, từ trắc nghiệm đến viết câu.",
                 color: C.yellowLight, border: C.yellow },
             ].map((c, i) => (
-              <div key={i} className="rounded-3xl p-5"
-                   style={{ background: c.color, border: `2px solid ${c.border}` }}>
+              <article key={i} className="vt-card p-5">
                 <div className="mb-3">{c.icon}</div>
-                <div className="text-lg font-bold" style={{ color: C.grayText }}>{c.title}</div>
-                <div className="text-sm mt-2" style={{ color: C.grayText, opacity: 0.8 }}>{c.body}</div>
-              </div>
+                <h3 className="text-lg font-bold text-[#14243f]">{c.title}</h3>
+                <p className="mt-2 text-sm text-[#52647b]">{c.body}</p>
+              </article>
             ))}
           </div>
         </section>
@@ -193,10 +182,10 @@ export default function DartLabPage() {
         {/* ── 3. HOW TO USE — 3 bước ────────────────── */}
         <section>
           <div className="text-center mb-6">
-            <div className="text-2xl font-black" style={{ color: C.grayText }}>Dùng thế nào?</div>
-            <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
+            <h2 className="vt-title text-2xl">Dùng thế nào?</h2>
+            <p className="vt-muted mt-1 text-sm">
               3 bước — không có bước 4.
-            </div>
+            </p>
           </div>
           <div className="space-y-3">
             {[
@@ -207,32 +196,30 @@ export default function DartLabPage() {
               { n: 3, icon: <IconBrain color="white" />, iconBg: C.green,
                 title: "Xem ý tưởng DART", body: "Bản minh họa tính thử lịch ôn, không lưu kết quả học." },
             ].map((s, i) => (
-              <div key={i} className="rounded-2xl p-4 flex items-center gap-4"
-                   style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
+              <article key={i} className="vt-card flex items-center gap-4 rounded-2xl p-4">
                 <div className="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center font-black text-xl"
                      style={{ background: s.iconBg, color: "white" }}>
                   {s.n}
                 </div>
                 <div className="flex-shrink-0">{s.icon}</div>
                 <div className="flex-1">
-                  <div className="font-bold text-base" style={{ color: C.grayText }}>{s.title}</div>
-                  <div className="text-sm mt-0.5" style={{ color: C.grayText, opacity: 0.75 }}>{s.body}</div>
+                  <h3 className="text-base font-bold text-[#14243f]">{s.title}</h3>
+                  <p className="mt-0.5 text-sm text-[#52647b]">{s.body}</p>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </section>
 
         {/* ── 4. PRACTICE DEMO — thử với 1 từ ────────────────── */}
-        <section id="demo" className="rounded-3xl p-6"
-                 style={{ background: C.yellowLight, border: `2px solid ${C.yellow}` }}>
+        <section id="demo" className="vt-card scroll-mt-6 bg-[#fffaf0] p-6">
           <div className="flex items-start gap-4 mb-4">
             <Mascot size={80} mood="think" />
             <div>
-              <div className="font-black text-xl" style={{ color: C.grayText }}>Ví dụ lịch ôn mô phỏng</div>
-              <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.75 }}>
+              <h2 className="vt-title text-xl">Ví dụ lịch ôn mô phỏng</h2>
+              <p className="vt-muted mt-1 text-sm">
                 Bấm để xem kết quả từ tham số giả định cố định; không dùng dữ liệu của bạn.
-              </div>
+              </p>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -243,7 +230,7 @@ export default function DartLabPage() {
           </p>
           {demoResult && (
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.blue}` }}>
+              <div className="vt-card rounded-2xl p-4 text-center">
                 <div className="text-xs uppercase font-bold" style={{ color: C.blueDark }}>Ôn lại sau</div>
                 <div className="text-3xl font-black mt-1" style={{ color: C.blueDark }}>
                   {demoResult.nextIn.toFixed(1)}<span className="text-base"> ngày</span>
@@ -252,7 +239,7 @@ export default function DartLabPage() {
                   Giá trị mô phỏng, không có lời nhắc thật
                 </div>
               </div>
-              <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.yellow}` }}>
+              <div className="vt-card rounded-2xl p-4 text-center">
                 <div className="text-xs uppercase font-bold" style={{ color: C.yellowDark }}>Bài kế tiếp</div>
                 <div className="text-lg font-black mt-2" style={{ color: C.yellowDark }}>
                   {demoResult.nextTask}
@@ -261,7 +248,7 @@ export default function DartLabPage() {
                   Dạng bài minh họa
                 </div>
               </div>
-              <div className="rounded-2xl p-4 text-center" style={{ background: "white", border: `2px solid ${C.green}` }}>
+              <div className="vt-card rounded-2xl p-4 text-center">
                 <div className="text-xs uppercase font-bold" style={{ color: C.greenDark }}>Nhớ ~50% trong</div>
                 <div className="text-3xl font-black mt-1" style={{ color: C.greenDark }}>
                   {demoResult.halfLife.toFixed(1)}<span className="text-base"> ngày</span>
@@ -277,14 +264,12 @@ export default function DartLabPage() {
         {/* ── 5. DASHBOARD MOCKUP — quản lý học hằng ngày ────────────────── */}
         <section>
           <div className="text-center mb-6">
-            <div className="text-2xl font-black" style={{ color: C.grayText }}>
+            <h2 className="vt-title text-2xl">
               Bản phác thảo giao diện
-            </div>
-            <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
-              MỌI SỐ LIỆU BÊN DƯỚI ĐỀU MÔ PHỎNG, không phải tiến độ của bạn.
-            </div>
+            </h2>
+            <p className="vt-muted mt-1 text-sm">Mọi số liệu bên dưới đều mô phỏng, không phải tiến độ của bạn.</p>
           </div>
-          <div className="rounded-3xl p-6" style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
+          <div className="vt-card rounded-3xl p-6">
             <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl p-4 text-center" style={{ background: C.redLight, border: `2px solid ${C.red}` }}>
                 <div className="text-xs uppercase font-bold" style={{ color: C.redDark }}>Đến hạn ôn</div>
@@ -302,7 +287,7 @@ export default function DartLabPage() {
                 <div className="text-xs" style={{ color: C.grayText, opacity: 0.7 }}>từ tổng</div>
               </div>
             </div>
-            <div className="rounded-2xl p-4 mb-4" style={{ background: C.grayLight }}>
+            <div className="mb-4 rounded-2xl bg-[#f4f7fa] p-4">
               <div className="text-xs font-bold uppercase mb-2" style={{ color: C.grayText, opacity: 0.7 }}>
                 Kế hoạch tuần minh họa — dữ liệu mô phỏng
               </div>
@@ -338,10 +323,10 @@ export default function DartLabPage() {
         {/* ── 6. WHAT NUMBERS MEAN FOR YOU ────────────────── */}
         <section>
           <div className="text-center mb-6">
-            <div className="text-2xl font-black" style={{ color: C.grayText }}>Con số nào tôi cần nhìn?</div>
-            <div className="text-sm mt-1" style={{ color: C.grayText, opacity: 0.7 }}>
+            <h2 className="vt-title text-2xl">Con số nào cần nhìn?</h2>
+            <p className="vt-muted mt-1 text-sm">
               Ba chỉ số minh họa, không lấy từ tài khoản của bạn.
-            </div>
+            </p>
           </div>
           <div className="space-y-3">
             {[
@@ -349,35 +334,28 @@ export default function DartLabPage() {
               { label: "Streak (chuỗi ngày)", meaning: "Ví dụ số ngày liên tiếp đã luyện tập.", color: C.yellow, badge: "7" },
               { label: "Đã thuộc", meaning: "Ví dụ số từ đã được đánh dấu thuộc; không phải kết quả nghiên cứu.", color: C.green, badge: "184" },
             ].map((m, i) => (
-              <div key={i} className="rounded-2xl p-4 flex items-center gap-4"
-                   style={{ background: "white", border: `2px solid ${m.color}` }}>
+              <article key={i} className="vt-card flex items-center gap-4 rounded-2xl p-4">
                 <div className="rounded-full w-14 h-14 flex items-center justify-center text-xl font-black text-white flex-shrink-0"
                      style={{ background: m.color }}>
                   {m.badge}
                 </div>
                 <div className="flex-1">
-                  <div className="font-bold" style={{ color: C.grayText }}>{m.label}</div>
-                  <div className="text-sm mt-0.5" style={{ color: C.grayText, opacity: 0.75 }}>{m.meaning}</div>
+                  <h3 className="font-bold text-[#14243f]">{m.label}</h3>
+                  <p className="mt-0.5 text-sm text-[#52647b]">{m.meaning}</p>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
-          <div className="mt-4 text-center text-sm" style={{ color: C.grayText, opacity: 0.7 }}>
+          <div className="vt-muted mt-4 text-center text-sm">
             Các chỉ số này chưa được nối với dữ liệu DART thực tế.
           </div>
         </section>
 
         {/* ── 7. FINAL CTA ────────────────── */}
-        <section className="rounded-3xl p-8 text-center"
-                 style={{ background: `linear-gradient(135deg, ${C.greenLight}, ${C.yellowLight})`,
-                          border: `3px solid ${C.green}` }}>
+        <section className="vt-card bg-[linear-gradient(135deg,#edf8f4,#edf4fb)] p-8 text-center">
           <Mascot size={100} mood="cheer" />
-          <div className="text-2xl font-black mt-3" style={{ color: C.grayText }}>
-            Sẵn sàng thử?
-          </div>
-          <div className="text-sm mt-2" style={{ color: C.grayText, opacity: 0.8 }}>
-            Trang này chỉ giới thiệu ý tưởng DART; nút dưới mở kho từ vựng và bài luyện tập hiện có.
-          </div>
+          <h2 className="vt-title mt-3 text-2xl">Sẵn sàng ôn từ?</h2>
+          <p className="vt-muted mt-2 text-sm">Trang này chỉ giới thiệu ý tưởng DART; nút dưới mở kho từ vựng và bài luyện tập hiện có.</p>
           <div className="mt-6">
             <BigCTA href="/dashboard-new/vocabulary" color="green" size="xl">
               Mở kho từ vựng →
@@ -387,10 +365,9 @@ export default function DartLabPage() {
 
         {/* ── Expert mode extras ────────────────── */}
         {expert && (
-          <section className="rounded-2xl p-5"
-                   style={{ background: C.purpleLight, border: `2px solid ${C.purple}` }}>
-            <div className="font-bold text-sm mb-2" style={{ color: C.purpleDark }}>Chế độ chuyên gia — chi tiết thuật toán</div>
-            <ul className="text-xs space-y-1" style={{ color: C.grayText }}>
+          <section className="vt-card rounded-2xl bg-[#f7f4fb] p-5">
+            <h2 className="mb-2 text-sm font-bold text-[#5f4b8b]">Chi tiết kỹ thuật của mô phỏng</h2>
+            <ul className="space-y-1 text-xs text-[#52647b]">
               <li>• DART = <b>Difficulty-Adaptive Retrieval Timing</b> — prototype mở rộng HLR (Settles &amp; Meeder 2016) bằng tham số α cho độ khó retrieval.</li>
               <li>• Bản demo dùng một feature vector 6 chiều cố định: [bias, CEFR, tần suất từ, độ chính xác giả định, số lần ôn giả định, điểm tổng hợp giả định]. Đây không phải cấu hình nghiên cứu đã được phê duyệt.</li>
               <li>• Công thức: h = 2<sup>θ·x</sup> · exp(α · φ(d)); φ ∈ {"{0, 0.33, 0.66, 1.0}"} cho 4 dạng retrieval.</li>

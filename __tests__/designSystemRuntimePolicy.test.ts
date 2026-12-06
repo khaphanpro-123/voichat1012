@@ -20,13 +20,31 @@ describe("VietTalk redesign runtime policy", () => {
     expect(await (await GET()).json()).toEqual({ paidAiDisabled: false });
   });
 
-  it("hides paid navigation fail-closed while preserving teaching routes", () => {
+  it("shares one fail-closed policy provider across dashboard surfaces", () => {
     const layout = source("components/DashboardLayout.tsx");
-    const hook = source("lib/useRuntimePolicy.ts");
-    expect(hook).toContain("useState(true)");
+    const dashboardLayout = source("app/dashboard-new/layout.tsx");
+    const hook = source("lib/useRuntimePolicy.tsx");
+    const dashboard = source("app/dashboard-new/page.tsx");
+    const chat = source("app/dashboard-new/chat/page.tsx");
+    expect(hook).toContain("paidAiDisabled: true");
+    expect(hook.match(/fetch\("\/api\/runtime-policy"/g)).toHaveLength(1);
+    expect(dashboardLayout).toContain("<RuntimePolicyProvider>{children}</RuntimePolicyProvider>");
+    expect(dashboard).toContain("useRuntimePolicy()");
+    expect(chat).toContain("useRuntimePolicy()");
     expect(layout).toContain("paidAiDisabled ? navItems.filter");
     expect(layout).toContain('"/dashboard-new/teaching-review"');
     expect(layout).toContain("!paidAiDisabled && !isTeachingRealm");
+  });
+
+  it("aligns chat and DART Lab with shared UI primitives and evidence labels", () => {
+    const chat = source("components/VoiceChatEnhanced.tsx");
+    const dartLab = source("app/dashboard-new/dart-lab/page.tsx");
+    expect(chat).toContain('className="vt-shell');
+    expect(chat).toContain("vt-status-danger");
+    expect(chat).toContain("vt-button vt-button-primary");
+    expect(dartLab).toContain("vt-status-warning");
+    expect(dartLab).toContain("vt-card");
+    expect(dartLab).toContain("không phải dữ liệu học sinh hay kết quả nghiên cứu");
   });
 
   it("uses shared tokens and does not promise paid speaking in the neutral hero copy", () => {
