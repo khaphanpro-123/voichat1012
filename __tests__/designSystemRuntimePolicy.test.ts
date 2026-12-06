@@ -51,7 +51,10 @@ describe("VietTalk redesign runtime policy", () => {
     expect(dartLab).toContain("vt-status-warning");
     expect(dartLab).toContain("vt-card");
     expect(dartLab).toContain('aria-hidden="true"');
-    expect(dartLab).toContain("không phải dữ liệu học sinh hay kết quả nghiên cứu");
+    expect(dartLab).toContain("không phải dữ liệu học sinh");
+    expect(dartLab).toContain("DART / CARTS Workbench");
+    expect(dartLab).toContain("CARTS-Lite context choice");
+    expect(dartLab).toContain("không gọi LLM");
   });
 
   it("uses shared tokens and does not promise paid speaking in the neutral hero copy", () => {
