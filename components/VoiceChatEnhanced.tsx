@@ -80,6 +80,55 @@ export default function VoiceChatEnhanced() {
   const recognitionRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const finalTranscriptRef = useRef("");
+  const savedPanelRef = useRef<HTMLDivElement>(null);
+  const savedPanelCloseRef = useRef<HTMLButtonElement>(null);
+  const savedPanelTriggerRef = useRef<HTMLButtonElement>(null);
+  const savedPanelReturnFocusRef = useRef<HTMLElement | null>(null);
+
+  const closeSavedPanel = useCallback(() => {
+    setShowSavedPanel(false);
+    requestAnimationFrame(() => {
+      (savedPanelReturnFocusRef.current || savedPanelTriggerRef.current)?.focus();
+      savedPanelReturnFocusRef.current = null;
+    });
+  }, []);
+
+  const openSavedPanel = useCallback(() => {
+    savedPanelReturnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : savedPanelTriggerRef.current;
+    setShowSavedPanel(true);
+  }, []);
+
+  useEffect(() => {
+    if (!showSavedPanel) return;
+    savedPanelCloseRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSavedPanel();
+        return;
+      }
+      if (event.key !== "Tab" || !savedPanelRef.current) return;
+      const focusable = Array.from(savedPanelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeSavedPanel, showSavedPanel]);
 
   // Sync state to global VoiceChat context (for mini player)
   const { setVoiceSession } = useVoiceChat();
@@ -416,7 +465,8 @@ export default function VoiceChatEnhanced() {
               {/* Play English */}
               <button 
                 onClick={() => speakSingle(enhanced.english)}
-                className="vt-button vt-button-secondary gap-1 px-3 py-1.5 text-sm"
+                aria-label="Phát câu trả lời tiếng Anh"
+                className="vt-button vt-button-secondary min-h-11 min-w-11 gap-1 px-3 py-1.5 text-sm"
               >
                 <Volume2 className="w-4 h-4" /> 
               </button>
@@ -493,7 +543,7 @@ export default function VoiceChatEnhanced() {
     <DashboardLayout>
       <div className="vt-shell flex min-h-full flex-col bg-[linear-gradient(180deg,#f7fbfd,#eef5f8)]">
         {/* Header */}
-        <header className="border-b border-[#d9e3ee] bg-white px-4 py-4">
+        <header inert={showSavedPanel} className="border-b border-[#d9e3ee] bg-white px-4 py-4">
           <div className="max-w-4xl mx-auto flex items-center justify-between">
             <div>
               <p className="vt-kicker">Luyện hội thoại</p>
@@ -505,7 +555,8 @@ export default function VoiceChatEnhanced() {
             </div>
             <div className="flex items-center gap-2">
               <button 
-                onClick={() => setShowSavedPanel(!showSavedPanel)}
+                ref={savedPanelTriggerRef}
+                onClick={showSavedPanel ? closeSavedPanel : openSavedPanel}
                 aria-label="Mở từ vựng đã lưu"
                 className="relative flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#d9e3ee] bg-white text-[#304a84] hover:bg-[#edf4fb]"
               >
@@ -529,7 +580,7 @@ export default function VoiceChatEnhanced() {
 
         {/* Error */}
         {error && (
-          <div className="max-w-4xl mx-auto px-4 mt-4">
+          <div inert={showSavedPanel} className="max-w-4xl mx-auto px-4 mt-4">
             <div role="alert" className="vt-status-danger flex items-center gap-2 rounded-xl p-3">
               <AlertCircle className="w-5 h-5" />
               <p className="text-sm">{error}</p>
@@ -544,6 +595,7 @@ export default function VoiceChatEnhanced() {
         <AnimatePresence>
           {saveNotification && (
             <motion.div
+              inert={showSavedPanel}
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
@@ -561,6 +613,7 @@ export default function VoiceChatEnhanced() {
         <AnimatePresence>
           {showSettings && (
             <motion.div
+              inert={showSavedPanel}
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
@@ -651,6 +704,7 @@ export default function VoiceChatEnhanced() {
         <AnimatePresence>
           {showSavedPanel && (
             <motion.div
+              ref={savedPanelRef}
               initial={{ opacity: 0, x: 300 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 300 }}
@@ -662,7 +716,7 @@ export default function VoiceChatEnhanced() {
               <div className="p-4">
                 <div className="flex items-center justify-between mb-4">
                   <h2 id="saved-vocabulary-title" className="font-bold text-[#14243f]">Từ vựng đã lưu</h2>
-                  <button type="button" aria-label="Đóng từ vựng đã lưu" onClick={() => setShowSavedPanel(false)} className="min-h-11 min-w-11 rounded-lg">
+                  <button ref={savedPanelCloseRef} type="button" aria-label="Đóng từ vựng đã lưu" onClick={closeSavedPanel} className="min-h-11 min-w-11 rounded-lg">
                     <X className="mx-auto w-5 h-5 text-[#52647b]" />
                   </button>
                 </div>
@@ -680,7 +734,8 @@ export default function VoiceChatEnhanced() {
                         <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-[#edf4fb] p-2">
                           <button 
                             onClick={() => speakSingle(v.word)}
-                            className="rounded p-1 hover:bg-white"
+                            aria-label={`Phát từ ${v.word}`}
+                            className="min-h-11 min-w-11 rounded p-1 hover:bg-white"
                           >
                             <Volume2 className="w-3 h-3 text-[#52647b]" />
                           </button>
@@ -697,7 +752,7 @@ export default function VoiceChatEnhanced() {
         </AnimatePresence>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full">
+        <div inert={showSavedPanel} className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full">
           <div className="space-y-4">
             {messages.map(renderMessage)}
             
@@ -717,7 +772,7 @@ export default function VoiceChatEnhanced() {
         </div>
 
         {/* Input Area */}
-        <div className="sticky bottom-0 border-t border-[#d9e3ee] bg-white/95 p-4 backdrop-blur-sm">
+        <div inert={showSavedPanel} className="sticky bottom-0 border-t border-[#d9e3ee] bg-white/95 p-4 backdrop-blur-sm">
           <div className="max-w-4xl mx-auto">
             {/* Transcript */}
             {currentTranscript && (
@@ -745,6 +800,7 @@ export default function VoiceChatEnhanced() {
                 )}
                 <motion.button 
                   onClick={isListening ? stopListening : startListening} 
+                  aria-label={isListening ? "Dừng ghi âm" : "Bắt đầu ghi âm"}
                   disabled={isProcessing || isSpeaking} 
                   whileTap={{ scale: 0.9 }}
                   whileHover={{ scale: 1.05 }}
@@ -772,10 +828,11 @@ export default function VoiceChatEnhanced() {
               {messages.length > 0 && (
                 <motion.button
                   onClick={stopConversation}
+                  aria-label="Kết thúc và xóa phiên hội thoại"
                   whileTap={{ scale: 0.9 }}
                   whileHover={{ scale: 1.05 }}
                   className="p-3 bg-red-500/20 text-red-400 rounded-full hover:bg-red-500/30 border border-red-500/30 transition-colors"
-                  title="Stop conversation"
+                  title="Kết thúc phiên hội thoại"
                 >
                   <Square className="w-5 h-5" />
                 </motion.button>

@@ -30,7 +30,7 @@ const C = {
 // Mascot Voi Con
 function Mascot({ size = 120, mood = "happy" }: { size?: number; mood?: "happy" | "wave" | "think" | "cheer" }) {
   return (
-    <svg viewBox="0 0 120 120" width={size} height={size} xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 120 120" width={size} height={size} xmlns="http://www.w3.org/2000/svg">
       <ellipse cx="60" cy="78" rx="38" ry="34" fill={C.blue} />
       <ellipse cx="60" cy="82" rx="30" ry="26" fill="#67c6ff" />
       <circle cx="60" cy="48" r="30" fill={C.blue} />
@@ -72,25 +72,25 @@ function BigCTA({ href, onClick, children, color = "green", size = "lg" }: any) 
 
 // Icons — simple SVG, no emoji
 function IconLock({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>;
 }
 function IconClock({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
 }
 function IconTarget({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill={color}/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill={color}/></svg>;
 }
 function IconUpload({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>;
 }
 function IconPencil({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 4l5 5-11 11H4v-5z"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 4l5 5-11 11H4v-5z"/></svg>;
 }
 function IconBrain({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3a3 3 0 0 0-3 3v0a3 3 0 0 0-3 3v3a3 3 0 0 0 3 3v0a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v0a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3v0a3 3 0 0 0-3-3z"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3a3 3 0 0 0-3 3v0a3 3 0 0 0-3 3v3a3 3 0 0 0 3 3v0a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v0a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3v0a3 3 0 0 0-3-3z"/></svg>;
 }
 function IconFire({ color }: { color: string }) {
-  return <svg viewBox="0 0 24 24" width="28" height="28" fill={color} stroke={color} strokeWidth="1.5" strokeLinejoin="round"><path d="M12 2s4 4 4 8-2 6-4 6-4-2-4-6c0-2 2-4 2-4s-4 4-4 8a6 6 0 0 0 12 0c0-6-6-12-6-12z"/></svg>;
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="28" height="28" fill={color} stroke={color} strokeWidth="1.5" strokeLinejoin="round"><path d="M12 2s4 4 4 8-2 6-4 6-4-2-4-6c0-2 2-4 2-4s-4 4-4 8a6 6 0 0 0 12 0c0-6-6-12-6-12z"/></svg>;
 }
 
 export default function DartLabPage() {

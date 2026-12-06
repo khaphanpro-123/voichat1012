@@ -42,8 +42,15 @@ describe("VietTalk redesign runtime policy", () => {
     expect(chat).toContain('className="vt-shell');
     expect(chat).toContain("vt-status-danger");
     expect(chat).toContain("vt-button vt-button-primary");
+    expect(chat).toContain('role="dialog"');
+    expect(chat).toContain('aria-modal="true"');
+    expect(chat).toContain("savedPanelCloseRef.current?.focus()");
+    expect(chat).toContain('event.key === "Escape"');
+    expect(chat).toContain("inert={showSavedPanel}");
+    expect(chat).toContain('aria-label={isListening ? "Dừng ghi âm" : "Bắt đầu ghi âm"}');
     expect(dartLab).toContain("vt-status-warning");
     expect(dartLab).toContain("vt-card");
+    expect(dartLab).toContain('aria-hidden="true"');
     expect(dartLab).toContain("không phải dữ liệu học sinh hay kết quả nghiên cứu");
   });
 
