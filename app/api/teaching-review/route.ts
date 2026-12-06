@@ -3,12 +3,22 @@ import { getServerSession } from "next-auth";
 import { ObjectId } from "mongodb";
 import { authOptions } from "@/lib/authOptions";
 import getClientPromise, { getAppDbName } from "@/lib/mongodb";
-import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview } from "@/lib/teachingScheduler";
+import { buildTeachingTask, isTeachingAlgorithm, scheduleTeachingReview,
+  type TeachingAlgorithm, type TeachingWordState } from "@/lib/teachingScheduler";
 import { hasActivePreviewAccount } from "@/lib/previewAccountGuard";
 import { readTeachingDecisionConfig, teachingDecisionsEnabled } from "@/lib/teachingDecisionRules";
 import { completeTeachingDecision, issueTeachingDecisions, TeachingDecisionConflict } from "@/lib/teachingDecisionFlow";
 
 const bad = (message: string, status = 400) => NextResponse.json({ success: false, message }, { status });
+
+interface TeachingVocabularyRecord extends TeachingWordState {
+  _id: ObjectId;
+  userId: string;
+  teachingAlgorithm?: TeachingAlgorithm;
+  isLearned?: boolean;
+  timesIncorrect?: number;
+  created_at?: Date;
+}
 
 async function ownerId(): Promise<string | null> {
   const session = await getServerSession(authOptions);
@@ -42,7 +52,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, ...decision, mode: "preview-three-decisions-test-only" },
         { headers: { "Cache-Control": "private, no-store" } });
     }
-    const collection = client.db(getAppDbName()).collection("vocabulary");
+    const collection = client.db(getAppDbName()).collection<TeachingVocabularyRecord>("vocabulary");
     const now = new Date();
     const words = await collection.find({ userId, isLearned: { $ne: true }, $or: [
       { nextReviewDate: { $lte: now } },
@@ -90,7 +100,7 @@ export async function POST(req: NextRequest) {
       }
     }
     const client = await getClientPromise();
-    const collection = client.db(getAppDbName()).collection("vocabulary");
+    const collection = client.db(getAppDbName()).collection<TeachingVocabularyRecord>("vocabulary");
     const key = { _id: new ObjectId(vocabularyId), userId };
     const word = await collection.findOne(key);
     if (!word) return bad("Vocabulary not found", 404);

@@ -1,16 +1,25 @@
 import { ObjectId, type Db, type MongoClient } from "mongodb";
 import { isTeachingAlgorithm, predictTeachingRecallBeforeResponse, previousCompletedTeachingTask, scheduleTeachingReview,
-  type TeachingAlgorithm } from "@/lib/teachingScheduler";
+  type TeachingAlgorithm, type TeachingWordState } from "@/lib/teachingScheduler";
 import { taskFromTeacherRule, type TeachingDecisionConfig } from "@/lib/teachingDecisionRules";
 
 export class TeachingDecisionConflict extends Error {}
+
+interface TeachingVocabularyRecord extends TeachingWordState {
+  _id: ObjectId;
+  userId: string;
+  teachingAlgorithm?: TeachingAlgorithm;
+  isLearned?: boolean;
+  timesIncorrect?: number;
+}
 
 // Preview teaching decision fields stay immutable after issue. The same
 // document later gains status/response; it is not an append-only collection.
 // This is separate from research ReviewLog and contains no typed answer.
 export async function issueTeachingDecisions(db: Db, userId: string, algorithm: TeachingAlgorithm,
   config: TeachingDecisionConfig, now = new Date()) {
-  const words = await db.collection("vocabulary").find({ userId, _id: { $in: config.items.map((rule) => new ObjectId(rule.wordId)) },
+  const words = await db.collection<TeachingVocabularyRecord>("vocabulary").find({ userId,
+    _id: { $in: config.items.map((rule) => new ObjectId(rule.wordId)) },
     isLearned: { $ne: true }, $or: [
       { nextReviewDate: { $lte: now } }, { nextReviewDate: { $exists: false } },
     ] }).toArray();
@@ -87,7 +96,7 @@ export async function completeTeachingDecision(client: MongoClient, db: Db, user
           receipt.taskFormat !== currentRule.taskFormat || receipt.selectedMedium !== currentRule.medium) {
         throw new TeachingDecisionConflict("Teacher rules changed; reload the card");
       }
-      const vocabulary = db.collection("vocabulary");
+      const vocabulary = db.collection<TeachingVocabularyRecord>("vocabulary");
       const key = { _id: new ObjectId(vocabularyId), userId };
       const word = await vocabulary.findOne(key, { session });
       const currentSchedule = word?.nextReviewDate ? new Date(word.nextReviewDate).getTime() : null;

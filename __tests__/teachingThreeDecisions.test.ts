@@ -45,7 +45,7 @@ describe("teacher-configured Preview teaching decisions", () => {
     const word = { _id: wordId, userId: owner, word: "book", level: "beginner",
       timesReviewed: 1, timesCorrect: 1, lastTeachingRetrievalType: 3,
       lastReviewedAt: new Date(now.getTime() - 86400000), nextReviewDate: now };
-    const find = jest.fn(() => ({ toArray: async () => [word,
+    const find = jest.fn((_query: unknown) => ({ toArray: async () => [word,
       { ...word, _id: new ObjectId(), word: "unconfigured" }] }));
     const db: any = { collection: (name: string) => name === "vocabulary" ? { find } : { insertOne: inserted } };
     const decision = await issueTeachingDecisions(db, owner, "dart", config, now);
@@ -119,20 +119,22 @@ describe("teacher-configured Preview teaching decisions", () => {
         contextId: "context-1", contextText: "I read a book.", promptVersion: "prompt-v1" } };
     const word = { _id: wordId, userId: owner, word: "book", level: "beginner",
       timesReviewed: 1, timesCorrect: 1, teachingAlgorithm: "dart" };
-    const receipts = { findOne: jest.fn(async () => receipt), updateOne: jest.fn(async () => ({ matchedCount: 1 })) };
-    const vocabulary = { findOne: jest.fn(async () => word), updateOne: jest.fn(async () => ({ matchedCount: 1 })) };
+    const receiptUpdate = jest.fn(async (_filter: unknown, _update: any, _options: unknown) => ({ matchedCount: 1 }));
+    const vocabularyUpdate = jest.fn(async (_filter: unknown, _update: any, _options: unknown) => ({ matchedCount: 1 }));
+    const receipts = { findOne: jest.fn(async () => receipt), updateOne: receiptUpdate };
+    const vocabulary = { findOne: jest.fn(async () => word), updateOne: vocabularyUpdate };
     const db: any = { collection: (name: string) => name === "teaching_exposures" ? receipts : vocabulary };
     const session = { withTransaction: jest.fn(async (fn: () => Promise<void>) => fn()), endSession: jest.fn(async () => {}) };
     const client: any = { startSession: () => session };
     const result = await completeTeachingDecision(client, db, owner, String(wordId), String(receiptId), "dart", 4, true, config, now);
     expect(result).toMatchObject({ success: true, retrievalType: 1 });
-    expect(vocabulary.updateOne.mock.calls[0][1].$set).toMatchObject({ timesReviewed: 2, lastTeachingRetrievalType: 1 });
-    expect(receipts.updateOne.mock.calls[0][1].$set.response).toEqual({ kind: "self_rating", quality: 4,
+    expect(vocabularyUpdate.mock.calls[0][1].$set).toMatchObject({ timesReviewed: 2, lastTeachingRetrievalType: 1 });
+    expect(receiptUpdate.mock.calls[0][1].$set.response).toEqual({ kind: "self_rating", quality: 4,
       audioPlayedReportedByClient: true, mediumReportedByClient: "text_audio" });
-    expect(Object.keys(receipts.updateOne.mock.calls[0][1].$set).sort()).toEqual(["answeredAt", "response", "status"]);
-    expect(receipts.updateOne.mock.calls[0][1].$unset).toBeUndefined();
-    expect(vocabulary.updateOne.mock.calls[0][2]).toEqual({ session });
-    expect(receipts.updateOne.mock.calls[0][2]).toEqual({ session });
+    expect(Object.keys(receiptUpdate.mock.calls[0][1].$set).sort()).toEqual(["answeredAt", "response", "status"]);
+    expect(receiptUpdate.mock.calls[0][1].$unset).toBeUndefined();
+    expect(vocabularyUpdate.mock.calls[0][2]).toEqual({ session });
+    expect(receiptUpdate.mock.calls[0][2]).toEqual({ session });
     expect(session.endSession).toHaveBeenCalled();
   });
 
