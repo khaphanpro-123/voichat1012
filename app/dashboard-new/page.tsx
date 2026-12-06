@@ -7,10 +7,12 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Mic } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import DashboardHome from "@/components/DashboardHome";
+import { useRuntimePolicy } from "@/lib/useRuntimePolicy";
 
 export default function DashboardNewPage() {
   const { status } = useSession();
   const router = useRouter();
+  const { paidAiDisabled } = useRuntimePolicy();
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -28,14 +30,14 @@ export default function DashboardNewPage() {
 
   return (
     <DashboardLayout>
-      <div className="vt-page min-h-full px-4 py-6 sm:px-8 sm:py-8">
+      <div className="vt-shell min-h-full px-4 py-6 sm:px-8 sm:py-8">
         <section className="vt-card mx-auto max-w-6xl bg-[linear-gradient(135deg,#ffffff,#e9f3f8)] p-6 sm:p-8">
           <p className="vt-kicker">Không gian của bạn</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f] sm:text-4xl">Hôm nay bạn muốn học gì?</h1>
-          <p className="vt-muted mt-3 max-w-2xl">Chọn một hoạt động để bắt đầu. Bạn có thể quay lại từ cần ôn bất cứ lúc nào.</p>
+          <h1 className="vt-title mt-2 text-3xl sm:text-4xl">Hôm nay bạn muốn học gì?</h1>
+          <p className="vt-subtitle mt-3 max-w-2xl">Chọn một hoạt động để bắt đầu. Bạn có thể quay lại từ cần ôn bất cứ lúc nào.</p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link href="/dashboard-new/teaching-review" className="vt-button vt-button-primary gap-2"><BookOpen aria-hidden="true" size={18} /> Ôn từ vựng <ArrowRight aria-hidden="true" size={17} /></Link>
-            <Link href="/dashboard-new/chat" className="vt-button vt-button-secondary gap-2"><Mic aria-hidden="true" size={18} /> Luyện nói</Link>
+            {!paidAiDisabled && <Link href="/dashboard-new/chat" className="vt-button vt-button-secondary gap-2"><Mic aria-hidden="true" size={18} /> Luyện nói</Link>}
           </div>
         </section>
         <div className="mx-auto mt-6 max-w-6xl"><DashboardHome /></div>

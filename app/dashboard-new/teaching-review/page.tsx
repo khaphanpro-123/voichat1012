@@ -81,15 +81,15 @@ export default function TeachingReviewPage() {
   const activeAlgorithm = current?.teachingAlgorithm ?? algorithm;
   const typeLabels = ["Nhận biết nghĩa", "Điền từ", "Viết câu", "Viết lại câu"];
   return <DashboardLayout>
-    <div className="vt-page min-h-full px-4 py-6 sm:px-8 sm:py-10">
+    <div className="vt-shell min-h-full px-4 py-6 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/dashboard-new" className="inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-[#304a84] hover:underline"><ArrowLeft size={18} aria-hidden="true" /> Tổng quan</Link>
       <header>
         <p className="vt-kicker">Luyện tập cá nhân</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f] sm:text-4xl">Ôn từ vựng</h1>
-        <p className="vt-muted mt-2">Một từ mỗi lượt. Xem gợi ý, tự đánh giá rồi tiếp tục.</p>
+        <h1 className="vt-title mt-2 text-3xl sm:text-4xl">Ôn từ vựng</h1>
+        <p className="vt-subtitle mt-2">Một từ mỗi lượt. Xem gợi ý, tự đánh giá rồi tiếp tục.</p>
       </header>
-      <aside className="rounded-xl border-l-4 border-[#0e7490] bg-[#e8f4f7] p-4 text-sm leading-relaxed text-[#14243f]">
+      <aside className="vt-status vt-status-info border-l-4">
         <strong>Chế độ dạy học · bản thử nghiệm kỹ thuật.</strong> HLR và DART dùng hệ số mẫu cố định; chưa có bằng chứng hiệu quả học tập. Dạng bài theo quy tắc thử nghiệm, không chấm tự động, không dùng AI trả phí và không tạo dữ liệu nghiên cứu.
       </aside>
       <div className="vt-card space-y-2 p-5 sm:p-6">
@@ -133,8 +133,8 @@ export default function TeachingReviewPage() {
             aria-label={`Mức nhớ ${quality}`} className="vt-button vt-button-secondary min-w-11 disabled:opacity-50">{quality}</button>)}</div>
         </>}
       </section>}
-      {error && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-800">{error}</p>}
-      {message && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-emerald-900">{message}</p>}
+      {error && <p role="alert" className="vt-status vt-status-danger">{error}</p>}
+      {message && <p role="status" className="vt-status vt-status-success">{message}</p>}
       <button type="button" onClick={() => void load()} disabled={loading || busy} className="vt-button vt-button-secondary gap-2"><RotateCcw size={16} aria-hidden="true" /> Tải lại danh sách</button>
       </div>
     </div>

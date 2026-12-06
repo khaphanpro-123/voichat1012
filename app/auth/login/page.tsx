@@ -3,17 +3,17 @@ import Link from "next/link";
 import { BookOpen, CheckCircle2 } from "lucide-react";
 
 export default function LoginPage() {
-  return <main className="vt-page grid min-h-screen lg:grid-cols-[1fr_1fr]">
+  return <main className="vt-shell grid lg:grid-cols-[1fr_1fr]">
     <section className="flex min-w-0 items-center px-4 py-10 sm:px-8 lg:justify-center">
       <div className="min-w-0 w-full max-w-md">
         <Link href="/" className="mb-10 inline-flex min-h-11 items-center gap-3 rounded-lg text-[#14243f]">
           <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#304a84] text-white"><BookOpen size={22} /></span>
           <span className="text-xl font-bold">VietTalk</span>
         </Link>
-        <div className="vt-card p-6 sm:p-8">
+        <div className="vt-card vt-card-raised p-6 sm:p-8">
           <p className="vt-kicker">Chào mừng trở lại</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f]">Đăng nhập</h1>
-          <p className="vt-muted mb-7 mt-2">Tiếp tục bài học và xem từ cần ôn của bạn.</p>
+          <h1 className="vt-title mt-2 text-3xl">Đăng nhập</h1>
+          <p className="vt-subtitle mb-7 mt-2">Tiếp tục bài học và xem từ cần ôn của bạn.</p>
           <LoginForm />
           <p className="vt-muted mt-7 border-t border-[#d9e3ee] pt-6 text-center text-sm">Chưa có tài khoản? <Link href="/auth/register" className="font-bold text-[#304a84] underline underline-offset-4">Đăng ký ngay</Link></p>
         </div>

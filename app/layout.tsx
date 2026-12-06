@@ -15,8 +15,7 @@ import MiniVoicePlayer from "@/components/MiniVoicePlayer";
 export const metadata: Metadata = {
   title: "VietTalk - Học tiếng Anh hiệu quả",
   description:
-    "Nền tảng học tiếng Anh dành cho người Việt với phương pháp học tập thông minh",
-  generator: "v0.app",
+    "Không gian học tiếng Anh dành cho người Việt: luyện tập, ôn từ vựng và theo dõi tiến độ.",
 };
 
 export default function RootLayout({
@@ -27,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body
-        className={`font-sans ${GeistSans.variable} ${GeistMono.variable}`}
+        className={`font-sans antialiased ${GeistSans.variable} ${GeistMono.variable}`}
       >
         <GlobalErrorBoundary>
           <GlobalErrorHandler />

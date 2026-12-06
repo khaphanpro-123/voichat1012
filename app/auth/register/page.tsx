@@ -9,17 +9,17 @@ const benefits = [
 ];
 
 export default function RegisterPage() {
-  return <main className="vt-page grid min-h-screen lg:grid-cols-[1fr_1fr]">
+  return <main className="vt-shell grid lg:grid-cols-[1fr_1fr]">
     <section className="flex min-w-0 items-center px-4 py-10 sm:px-8 lg:justify-center">
       <div className="min-w-0 w-full max-w-lg">
         <Link href="/" className="mb-8 inline-flex min-h-11 items-center gap-3 rounded-lg text-[#14243f]">
           <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#304a84] text-white"><BookOpen size={22} /></span>
           <span className="text-xl font-bold">VietTalk</span>
         </Link>
-        <div className="vt-card p-6 sm:p-8">
+        <div className="vt-card vt-card-raised p-6 sm:p-8">
           <p className="vt-kicker">Bắt đầu học</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f]">Tạo tài khoản VietTalk</h1>
-          <p className="vt-muted mb-7 mt-2">Tạo tài khoản cá nhân để lưu từ vựng và tiếp tục các hoạt động dạy học.</p>
+          <h1 className="vt-title mt-2 text-3xl">Tạo tài khoản VietTalk</h1>
+          <p className="vt-subtitle mb-7 mt-2">Tạo tài khoản cá nhân để lưu từ vựng và tiếp tục các hoạt động dạy học.</p>
           <RegisterForm />
           <p className="vt-muted mt-7 border-t border-[#d9e3ee] pt-6 text-center text-sm">Đã có tài khoản? <Link href="/auth/login" className="font-bold text-[#304a84] underline underline-offset-4">Đăng nhập</Link></p>
         </div>

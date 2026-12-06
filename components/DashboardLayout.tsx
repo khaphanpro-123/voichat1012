@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import NotificationPanel from "./NotificationPanel";
 import FloatingAiChat from "./FloatingAiChat";
+import { useRuntimePolicy } from "@/lib/useRuntimePolicy";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -59,6 +60,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   const logoutFromMobileRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const pathname = usePathname();
+  const { paidAiDisabled } = useRuntimePolicy();
   const { data: session } = useSession();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [level, setLevel] = useState(userLevel);
@@ -87,10 +89,14 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
     setIsSidebarOpen(false);
     requestAnimationFrame(() => menuButtonRef.current?.focus());
   };
+  const paidAiNav = new Set(["/dashboard-new/chat", "/dashboard-new/ai-chat", "/dashboard-new/pronunciation",
+    "/dashboard-new/writing-practice", "/dashboard-new/listening", "/dashboard-new/image-learning",
+    "/dashboard-new/documents-simple", "/dashboard-new/ablation-study"]);
+  const policyNavItems = paidAiDisabled ? navItems.filter((item) => !paidAiNav.has(item.href)) : navItems;
   const isTeachingRealm = pathname === "/dashboard-new/teaching-review";
   const visibleNavItems = isTeachingRealm
-    ? navItems.filter((item) => ["/dashboard-new", "/dashboard-new/vocabulary", "/dashboard-new/teaching-review", "/settings"].includes(item.href))
-    : navItems;
+    ? policyNavItems.filter((item) => ["/dashboard-new", "/dashboard-new/vocabulary", "/dashboard-new/teaching-review", "/settings"].includes(item.href))
+    : policyNavItems;
 
   useEffect(() => {
     if (!isSidebarOpen || isLargeScreen || showLogoutModal) return;
@@ -218,7 +224,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
   };
 
   return (
-    <div className="vt-page flex h-screen h-dvh">
+    <div className="vt-shell flex h-screen h-dvh">
       {/* Logout Confirmation Modal */}
       <AnimatePresence>
         {showLogoutModal && (
@@ -366,7 +372,7 @@ export default function DashboardLayout({ children, userLevel = "Beginner" }: Da
       </div>
 
       {/* Floating AI Chat */}
-      {!isTeachingRealm && <div inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)}><FloatingAiChat /></div>}
+      {!paidAiDisabled && !isTeachingRealm && <div inert={showLogoutModal || (isSidebarOpen && !isLargeScreen)}><FloatingAiChat /></div>}
     </div>
   );
 }

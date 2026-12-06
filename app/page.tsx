@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChartNoAxesColumn, Mic, ShieldCheck } from "lucide-react";
+import { isPaidAiDisabled } from "@/lib/paidAiPolicy";
 
 const paths = [
-  { icon: Mic, title: "Luyện nói", detail: "Thực hành hội thoại và phát âm trong không gian học tập của bạn.", href: "/dashboard-new/chat" },
+  { icon: Mic, title: "Luyện nói", detail: "Thực hành hội thoại và phát âm trong không gian học tập của bạn.", href: "/dashboard-new/chat", paid: true },
   { icon: BookOpen, title: "Ôn từ vựng", detail: "Xem từ đến hạn và tự đánh giá qua các dạng bài ngắn.", href: "/dashboard-new/teaching-review" },
   { icon: ChartNoAxesColumn, title: "Theo dõi tiến độ", detail: "Quay lại bài học và xem những gì bạn đã hoàn thành.", href: "/dashboard-new" },
 ];
 
 export default function HomePage() {
-  return <div className="vt-page min-h-screen">
+  const visiblePaths = isPaidAiDisabled() ? paths.filter((path) => !path.paid) : paths;
+  return <div className="vt-shell">
     <header className="border-b border-[#d9e3ee] bg-white/95">
       <nav aria-label="Điều hướng chính" className="mx-auto flex max-w-6xl flex-col items-stretch gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-3 rounded-lg font-bold text-[#14243f]">
@@ -28,8 +30,8 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,.8fr)]">
           <div className="min-w-0">
             <p className="vt-kicker mb-4">Không gian học tiếng Anh</p>
-            <h1 className="max-w-3xl break-words text-4xl font-extrabold leading-tight tracking-tight text-[#14243f] sm:text-5xl lg:text-6xl">Học đều mỗi ngày. <span className="text-[#0e7490]">Tiến bộ theo cách của bạn.</span></h1>
-            <p className="vt-muted mt-6 max-w-2xl text-lg leading-relaxed">Luyện nói, tích lũy từ vựng và ôn lại khi cần. VietTalk giúp bạn tập trung vào một việc học rõ ràng ở mỗi lần mở ứng dụng.</p>
+            <h1 className="vt-title max-w-3xl break-words text-4xl sm:text-5xl lg:text-6xl">Học đều mỗi ngày. <span className="text-[#0e7490]">Tiến bộ theo cách của bạn.</span></h1>
+            <p className="vt-subtitle mt-6 max-w-2xl text-lg">Tích lũy từ vựng, ôn lại khi cần và theo dõi tiến độ. VietTalk giúp bạn tập trung vào một việc học rõ ràng ở mỗi lần mở ứng dụng.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/auth/register" className="vt-button vt-button-primary gap-2">Tạo tài khoản <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link href="/auth/login" className="vt-button vt-button-secondary">Tôi đã có tài khoản</Link>
@@ -49,9 +51,9 @@ export default function HomePage() {
 
       <section id="lo-trinh" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <p className="vt-kicker">Chọn điểm bắt đầu</p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f]">Học theo mục tiêu của bạn</h2>
+        <h2 className="vt-title mt-2 text-3xl">Học theo mục tiêu của bạn</h2>
         <p className="vt-muted mt-3 max-w-2xl">Mỗi hoạt động có đường vào riêng, để bạn nhanh chóng quay lại đúng việc đang học.</p>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">{paths.map((path) => <article key={path.title} className="vt-card flex flex-col p-6">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visiblePaths.map((path) => <article key={path.title} className="vt-card flex flex-col p-6">
           <path.icon aria-hidden="true" className="mb-5 text-[#0e7490]" size={30} />
           <h3 className="text-xl font-bold text-[#14243f]">{path.title}</h3>
           <p className="vt-muted mt-2 flex-1 leading-relaxed">{path.detail}</p>

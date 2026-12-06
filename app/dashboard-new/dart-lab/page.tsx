@@ -123,7 +123,7 @@ export default function DartLabPage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl min-w-0 space-y-10 px-4 py-6 sm:p-6">
+      <div className="vt-shell mx-auto max-w-3xl min-w-0 space-y-10 px-4 py-6 sm:p-6">
 
         <div role="status" className="rounded-2xl p-4 font-semibold" style={{ background: C.yellowLight, color: C.grayText, border: `2px solid ${C.yellowDark}` }}>
           MÔ PHỎNG KỸ THUẬT — Các lịch ôn và con số trên trang này là ví dụ tạo sẵn, không phải dữ liệu học sinh hay kết quả nghiên cứu. Trang ôn từ dạy học có quy tắc thử nghiệm riêng và không tạo dữ liệu nghiên cứu.

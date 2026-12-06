@@ -76,23 +76,53 @@ body {
   --vt-canvas: #f3f7fb;
   --vt-muted: #52647b;
   --vt-line: #d9e3ee;
+  --vt-content: #14243f;
+  --vt-primary: #304a84;
+  --vt-primary-hover: #23386b;
+  --vt-secondary: #0e7490;
+  --vt-success: #047857;
+  --vt-danger: #b42318;
+  --vt-warning: #a15c00;
+  --vt-radius-sm: .75rem;
+  --vt-radius-md: 1rem;
+  --vt-radius-lg: 1.25rem;
+  --vt-shadow-card: 0 16px 40px -32px #14243f88;
+  --vt-shadow-raised: 0 18px 50px -30px #14243f66;
+  --vt-focus: #0891b2;
+  --vt-space-page: clamp(1rem, 3vw, 2.5rem);
 }
 
-.vt-page { min-width: 0; background: var(--vt-canvas); color: var(--vt-navy); }
-.vt-card { min-width: 0; max-width: 100%; background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: 1.25rem; box-shadow: 0 16px 40px -32px #14243f88; }
+.vt-page, .vt-shell { min-width: 0; background: var(--vt-canvas); color: var(--vt-content); }
+.vt-shell { min-height: 100vh; min-height: 100dvh; }
+.vt-container { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+.vt-card { min-width: 0; max-width: 100%; background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: var(--vt-radius-lg); box-shadow: var(--vt-shadow-card); }
+.vt-card-raised { box-shadow: var(--vt-shadow-raised); }
 .vt-kicker { color: var(--vt-cyan); font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .vt-muted { color: var(--vt-muted); }
-.vt-button { display: inline-flex; max-width: 100%; align-items: center; justify-content: center; min-height: 44px; border-radius: .75rem; padding: .7rem 1.15rem; font-weight: 700; transition: background-color .2s, transform .2s, box-shadow .2s; }
-.vt-button-primary { background: var(--vt-indigo); color: white; }
-.vt-button-primary:hover { background: #23386b; }
+.vt-title { color: var(--vt-content); font-weight: 800; letter-spacing: -.025em; line-height: 1.12; }
+.vt-subtitle { color: var(--vt-muted); line-height: 1.65; }
+.vt-divider { border-color: var(--vt-line); }
+.vt-button { display: inline-flex; max-width: 100%; align-items: center; justify-content: center; min-height: 44px; border-radius: var(--vt-radius-sm); padding: .7rem 1.15rem; font-weight: 700; transition: background-color .2s, color .2s, transform .2s, box-shadow .2s; }
+.vt-button-primary { background: var(--vt-primary); color: white; }
+.vt-button-primary:hover { background: var(--vt-primary-hover); }
 .vt-button-secondary { background: white; color: var(--vt-navy); border: 1px solid #9daec2; }
 .vt-button-secondary:hover { background: #edf5fb; }
+.vt-button-danger { background: var(--vt-danger); color: white; }
+.vt-button-danger:hover { background: #8f1d14; }
 .vt-button:disabled { opacity: .55; cursor: not-allowed; }
-.vt-field { min-width: 0; max-width: 100%; min-height: 44px; border: 1px solid #8ea0b6; border-radius: .75rem; background: white; color: var(--vt-navy); padding: .7rem .9rem; }
-.vt-page :focus-visible, .vt-button:focus-visible, .vt-field:focus-visible { outline: 3px solid #0891b2; outline-offset: 3px; }
+.vt-field { min-width: 0; max-width: 100%; min-height: 44px; border: 1px solid #8ea0b6; border-radius: var(--vt-radius-sm); background: white; color: var(--vt-content); padding: .7rem .9rem; }
+.vt-field::placeholder { color: #718096; }
+.vt-status { border: 1px solid var(--vt-line); border-radius: var(--vt-radius-sm); padding: .8rem 1rem; font-size: .875rem; line-height: 1.5; }
+.vt-status-info { border-color: #9ac7d2; background: #e8f4f7; color: var(--vt-content); }
+.vt-status-success { border-color: #9dd4bd; background: #eff9f5; color: #065f46; }
+.vt-status-warning { border-color: #e7c16e; background: #fff8e7; color: #744210; }
+.vt-status-danger { border-color: #f2aaa4; background: #fff1f0; color: #8f1d14; }
+.vt-page :focus-visible, .vt-shell :focus-visible, .vt-button:focus-visible, .vt-field:focus-visible { outline: 3px solid var(--vt-focus); outline-offset: 3px; }
+
+::selection { background: #bfe8ee; color: var(--vt-content); }
 
 @media (prefers-reduced-motion: reduce) {
-  .vt-page *, .vt-page *::before, .vt-page *::after, .vt-button { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
 /* 3D Flip Card Styles */
