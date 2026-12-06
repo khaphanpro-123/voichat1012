@@ -544,6 +544,55 @@ without `.env.research` still correctly exits 1 before any connection attempt.
 - Future updates must record the exact command, commit, date, result, and any
   unresolved risk.
 
+### 2026-12-06 — Preview teaching WHEN–WHAT–HOW path hardened: PASS (local/synthetic scope only)
+
+- Branch `production-safety-hotfix-20261203` was advanced from `b990795d0634fe870cfc557d7581819f71b9d786`
+  to code commit `b7ee883b4df091abb753b5cc37684e705d9ba702`. The Preview-only gate remains
+  fail-closed: it requires both `VERCEL_ENV=preview` and
+  `TEACHING_THREE_DECISIONS_ENABLED=true`; no production flag was enabled.
+- The server-side teacher/operator rule now freezes the WHEN decision as
+  `algorithm` plus `timingRuleVersion`, alongside WHAT identifiers/content and
+  HOW task format/medium/presentation version. A newly issued card returns the
+  configured algorithm, and completion rejects a changed timing, selection, or
+  presentation rule with conflict status. Prediction remains computed at issue
+  time from the previous completed task format, before the current response.
+- The `teaching_exposures` document is not described as wholly append-only.
+  Its issued decision snapshot remains unchanged; completion only adds/changes
+  `status`, `answeredAt`, and `response`. Research `ReviewLog` remains a
+  separate path and was not populated by these teaching tests.
+- The synthetic Preview runner now requires `QA_REQUIRE_TEACHING=true` and
+  exactly two pinned synthetic rules/accounts covering text plus
+  text-audio/cloze. It fails closed when that configuration or its evidence is
+  absent, checks cross-owner denial and 409 replay, and retains guarded cleanup.
+- Root verification commands: `node --check scripts\\run-preview-synthetic-qa.cjs`
+  followed by `node .\\node_modules\\jest\\bin\\jest.js
+  __tests__\\previewSyntheticRunner.test.ts
+  __tests__\\previewSyntheticCleanup.test.ts
+  __tests__\\teachingThreeDecisions.test.ts
+  __tests__\\teachingThreeDecisionsRoute.test.ts --runInBand --silent` — exit
+  `0`, 4 suites / 32 tests passed. `npm run build` — exit `0`, 162 pages; the
+  build explicitly skipped type validation and linting. `git diff --check` —
+  exit `0`.
+- Independent AI reviewer verification repeated the 4-suite set (32/32), both
+  script syntax checks, and `git diff --check` successfully. Its first build
+  attempt hit a transient local `.next/server/pages-manifest.json` `ENOENT`;
+  the immediate second attempt completed successfully. This is retained as a
+  P2 local build-reproducibility risk rather than hidden.
+- `npx tsc --noEmit` did not pass because of broad existing repository errors,
+  including weak Mongo/test typing in this path; therefore this update does not
+  claim a clean TypeScript gate. The current Next build configuration skips
+  type validation.
+- **Scope limit:** rules are still server-only via
+  `TEACHING_DECISION_RULES_JSON`; there is no teacher-facing configuration UI
+  or API. No Atlas connection, authenticated deployed Preview E2E, cleanup
+  against Preview, Vercel deployment, student, participant, or research result
+  was verified. Synthetic receipts are test evidence only.
+- **Next blocker:** add the operator's current IP to the Atlas project for a
+  time-limited window without using `0.0.0.0/0`, then configure the missing
+  Preview-only connection/feature variables through the provider UI without
+  exposing values. Only after that may the authenticated synthetic runner and
+  cleanup be executed against an exact Preview URL.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
