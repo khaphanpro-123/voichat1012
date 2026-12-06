@@ -733,6 +733,55 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   result was created. This PASS is limited to source review, automated tests,
   TypeScript filtering, and build output.
 
+### 2026-12-06 — VietTalk redesign v2: PASS for source/build/Preview guards; visual review BLOCKED
+
+- Commits `78f884376ecb02a5a51f60e1a04f03cc3f8bec53` and
+  `2709441ea6a8a8e57d7fa839186128ee3e80f6d8` consolidate the dashboard runtime
+  policy into one shared provider and align the paid-on Chat and DART Lab
+  surfaces with the VietTalk shell, cards, buttons, status styles, focus
+  treatment and responsive layout. The provider initializes and recovers from
+  errors with `paidAiDisabled: true`; the no-paid branch returns before a voice
+  component can mount.
+- The accessibility follow-up adds initial focus, focus trapping, Escape,
+  focus return and an inert background to the saved-vocabulary drawer. Icon-only
+  conversation controls have accessible names and minimum touch targets;
+  decorative DART illustrations are hidden from the accessibility tree. The
+  DART Lab still labels all values as a technical simulation and explicitly
+  states that they are neither learner data nor research results.
+- Root command over seven focused suites exited `0`: 7 suites / 63 tests passed.
+  It covered the runtime-policy contract, no-paid middleware and route manifest,
+  auth redirects, research default-off behavior, teaching ownership/scheduler,
+  three-decision receipts, Preview operator validation and synthetic cleanup.
+  `git diff --check 22c8932..2709441` exited `0`.
+- A sequential root `npm run build` after the accessibility follow-up exited
+  `0`, compiled successfully and generated 163/163 pages. Full TypeScript still
+  exits non-zero because of repository-wide legacy diagnostics; filtering the
+  changed v2 files returned zero diagnostics. An independent AI reviewer ran
+  9 suites / 95 tests successfully and found no open P0/P1. Its concurrent
+  build attempt hit an `.next` race and is not counted as source evidence; the
+  later sequential root build is the recorded build result.
+- The branch `production-safety-hotfix-20261203` was pushed through
+  `2709441ea6a8a8e57d7fa839186128ee3e80f6d8`. Vercel Preview deployment
+  `dpl_DiP4EurpjrjGc9EFTry9Qj6m2RbB` reached `READY` at
+  `https://voichat1012-gn7o3gwvl-khaphanpro-123s-projects.vercel.app` with
+  target `preview`; no production deployment or promotion occurred.
+- Preview HTTP verification through authenticated Vercel CLI access observed:
+  `/auth/login` and `/auth/register` `200`; guest `/dashboard-new/chat` and
+  `/dashboard-new/dart-lab` `307` to `/auth/login`; `/api/runtime-policy` `200`
+  with `{"paidAiDisabled":true}` and `private, no-store`; `/api/ai-chat` `503`;
+  `/api/research/schedule` and `/api/admin/research/overview` `404`; and guest
+  `/api/teaching-review` plus `/api/vocabulary-review` `401`.
+- **Visual-review blocker:** the computer-use browser reported that local browser
+  access was unavailable for this chat. The Preview is also protected by Vercel
+  SSO, and its Preview environment lists no `MONGO_URI`, so no authenticated
+  Chat/DART Lab browser session, desktop screenshot, 360px screenshot or
+  database-backed smoke is claimed. Source-level responsive review is not a
+  substitute for that visual check.
+- **Scope limit:** no production alias, Atlas write, synthetic learner account,
+  real learner, participant, approval or study result was created. The
+  independent review is an AI code review, not approval from a professor,
+  accessibility specialist, school, ethics board or conference.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
