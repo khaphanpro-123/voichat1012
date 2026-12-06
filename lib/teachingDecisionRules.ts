@@ -2,7 +2,8 @@ import type { RetrievalType } from "@/lib/dart";
 
 // Server-only teacher/operator configuration. Example shape (replace the ID
 // with an owned vocabulary ID):
-// {"selectionRuleVersion":"selection-v1","presentationRuleVersion":"presentation-v1",
+// {"timingRuleVersion":"timing-v1","algorithm":"dart",
+//  "selectionRuleVersion":"selection-v1","presentationRuleVersion":"presentation-v1",
 //  "items":[{"wordId":"0123456789abcdef01234567","senseId":"sense-1",
 //  "senseText":"sách","contextId":"context-1","contextText":"I read a book.",
 //  "promptVersion":"prompt-v1","taskFormat":1,"medium":"text_audio"}]}
@@ -19,6 +20,8 @@ export interface TeachingDecisionRule {
   medium: TeachingMedium;
 }
 export interface TeachingDecisionConfig {
+  timingRuleVersion: string;
+  algorithm: "sm2" | "hlr" | "dart";
   selectionRuleVersion: string;
   presentationRuleVersion: string;
   items: TeachingDecisionRule[];
@@ -36,7 +39,8 @@ export function readTeachingDecisionConfig(raw: unknown): TeachingDecisionConfig
   try { parsed = JSON.parse(String(raw)); } catch { throw new Error("Invalid teacher decision config"); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid teacher decision config");
   const config = parsed as Record<string, unknown>;
-  if (!label(config.selectionRuleVersion) || !label(config.presentationRuleVersion) ||
+  if (!label(config.timingRuleVersion) || !["sm2", "hlr", "dart"].includes(config.algorithm as string) ||
+      !label(config.selectionRuleVersion) || !label(config.presentationRuleVersion) ||
       !Array.isArray(config.items) || config.items.length < 1 || config.items.length > 50) {
     throw new Error("Invalid teacher decision config");
   }

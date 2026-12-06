@@ -34,8 +34,7 @@ export async function GET(req: NextRequest) {
     }
     const client = await getClientPromise();
     if (threeDecisions && config) {
-      const decision = await issueTeachingDecisions(client.db(getAppDbName()), userId,
-        selectedAlgorithm as "sm2" | "hlr" | "dart", config);
+      const decision = await issueTeachingDecisions(client.db(getAppDbName()), userId, config.algorithm, config);
       if (!decision.words.length && decision.diagnostics.length) {
         return NextResponse.json({ success: false, message: "Configured words need review before serving",
           diagnostics: decision.diagnostics }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
@@ -79,6 +78,7 @@ export async function POST(req: NextRequest) {
       let config;
       try { config = readTeachingDecisionConfig(process.env.TEACHING_DECISION_RULES_JSON); }
       catch { return bad("Teacher decision rules are not configured", 503); }
+      if (algorithm !== config.algorithm) return bad("Teaching timing rule changed; reload the card", 409);
       const client = await getClientPromise();
       try {
         const result = await completeTeachingDecision(client, client.db(getAppDbName()), userId,

@@ -3,7 +3,8 @@ const { validatePreviewUrl, validatePreviewShareUrl, validateTeachingQaRules, re
   bootstrapProtection, makeSession, runWithCleanup } = require("@/scripts/run-preview-synthetic-qa.cjs");
 
 describe("Preview synthetic QA runner", () => {
-  const teachingRules = { selectionRuleVersion: "synthetic-qa-select-1",
+  const teachingRules = { timingRuleVersion: "synthetic-qa-timing-1", algorithm: "dart",
+    selectionRuleVersion: "synthetic-qa-select-1",
     presentationRuleVersion: "synthetic-qa-present-1", items: [
       { wordId: "111111111111111111111111", senseId: "synthetic-qa-a", senseText: "test only",
         contextId: "synthetic-qa-context-a", contextText: "Synthetic example.", promptVersion: "synthetic-qa-prompt-1",
@@ -18,6 +19,8 @@ describe("Preview synthetic QA runner", () => {
     expect(validateTeachingQaRules(JSON.stringify(teachingRules))).toEqual(teachingRules);
     for (const altered of [
       { ...teachingRules, selectionRuleVersion: "production-rule" },
+      { ...teachingRules, timingRuleVersion: "production-rule" },
+      { ...teachingRules, algorithm: "invalid" },
       { ...teachingRules, items: teachingRules.items.slice(0, 1) },
       { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], wordId: teachingRules.items[0].wordId }] },
       { ...teachingRules, items: [teachingRules.items[0], { ...teachingRules.items[1], senseId: "real-sense" }] },
@@ -31,7 +34,9 @@ describe("Preview synthetic QA runner", () => {
       QA_TEACHING_RULES_JSON: JSON.stringify(teachingRules) })).toThrow();
     expect(resolveTeachingQaRules({ QA_REQUIRE_TEACHING: "true",
       QA_TEACHING_RULES_JSON: JSON.stringify(teachingRules) })).toEqual(teachingRules);
-    expect(resolveTeachingQaRules({})).toBeNull(); // Backward-compatible core-only QA.
+    expect(() => resolveTeachingQaRules({})).toThrow();
+    expect(() => resolveTeachingQaRules({ QA_REQUIRE_TEACHING: "false",
+      QA_TEACHING_RULES_JSON: JSON.stringify(teachingRules) })).toThrow();
     const outcome = { qa: "passed", cleanup: "database_cleared", oldCookieCoreAccess: "denied",
       teaching: "not_run", oldCookieTeachingAccess: "not_applicable" };
     expect(qaOutcomeIsComplete(outcome, false)).toBe(true);
@@ -45,7 +50,8 @@ describe("Preview synthetic QA runner", () => {
     const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
       mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
         receiptId, task: { type: 0 }, medium: "text", selectedContent: { senseId: teachingRules.items[0].senseId },
-        ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
+        ruleVersions: { timing: teachingRules.timingRuleVersion, selection: teachingRules.selectionRuleVersion,
+          presentation: teachingRules.presentationRuleVersion } }],
     } }).mockResolvedValueOnce({ status: 200, body: { success: true, retrievalType: 0 } })
       .mockResolvedValueOnce({ status: 409, body: { success: false } }) };
     const other = { json: jest.fn().mockResolvedValue({ status: 409, body: { success: false } }) };
@@ -62,7 +68,8 @@ describe("Preview synthetic QA runner", () => {
     const owner = { json: jest.fn().mockResolvedValueOnce({ status: 200, body: {
       mode: "preview-three-decisions-test-only", words: [{ id: teachingRules.items[0].wordId,
         receiptId, task: { type: 0 }, medium: "text", selectedContent: { senseId: teachingRules.items[0].senseId },
-        ruleVersions: { selection: teachingRules.selectionRuleVersion, presentation: teachingRules.presentationRuleVersion } }],
+        ruleVersions: { timing: teachingRules.timingRuleVersion, selection: teachingRules.selectionRuleVersion,
+          presentation: teachingRules.presentationRuleVersion } }],
     } }).mockResolvedValueOnce({ status: 409, body: { message: "Teacher rules changed; reload the card" } }) };
     const other = { json: jest.fn().mockResolvedValue({ status: 409, body: {} }) };
     await expect(exerciseTeachingReview(owner, other, teachingRules.items[0].wordId,
@@ -80,7 +87,7 @@ describe("Preview synthetic QA runner", () => {
           receiptId: receipts[actor], task: { type: teachingRules.items[actor].taskFormat },
           medium: teachingRules.items[actor].medium,
           selectedContent: { senseId: teachingRules.items[actor].senseId },
-          ruleVersions: { selection: teachingRules.selectionRuleVersion,
+          ruleVersions: { timing: teachingRules.timingRuleVersion, selection: teachingRules.selectionRuleVersion,
             presentation: teachingRules.presentationRuleVersion } }],
       } };
       const body = JSON.parse(init.body);
@@ -93,10 +100,11 @@ describe("Preview synthetic QA runner", () => {
       findOne: async (query: any) => {
         const index = receipts.indexOf(String(query._id));
         return index < 0 ? null : { status: "answered", response: { quality: 3, audioPlayedReportedByClient: false },
-          issuedAt: new Date(), answeredAt: new Date(), taskFormat: teachingRules.items[index].taskFormat,
+          issuedAt: new Date(), answeredAt: new Date(), algorithm: teachingRules.algorithm,
+          taskFormat: teachingRules.items[index].taskFormat,
           selectedMedium: teachingRules.items[index].medium,
           selectedContent: { senseId: teachingRules.items[index].senseId },
-          ruleVersions: { selection: teachingRules.selectionRuleVersion,
+          ruleVersions: { timing: teachingRules.timingRuleVersion, selection: teachingRules.selectionRuleVersion,
             presentation: teachingRules.presentationRuleVersion } };
       }, countDocuments: async () => 1,
     } : { countDocuments: async () => 1 };

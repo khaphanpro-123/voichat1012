@@ -20,7 +20,11 @@ export async function issueTeachingDecisions(db: Db, userId: string, algorithm: 
     const word = byId.get(rule.wordId.toLowerCase());
     if (!word) continue;
     try {
-      const chosenAlgorithm = isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : algorithm;
+      if (isTeachingAlgorithm(word.teachingAlgorithm) && word.teachingAlgorithm !== algorithm) {
+        diagnostics.push({ wordId: rule.wordId, code: "TIMING_RULE_CONFLICT" });
+        continue;
+      }
+      const chosenAlgorithm = algorithm;
       const task = taskFromTeacherRule(String(word.word || ""), rule);
       const prediction = predictTeachingRecallBeforeResponse(word, chosenAlgorithm, now);
       const receipt = { _id: new ObjectId(), userId, vocabularyId: word._id, status: "issued",
@@ -31,13 +35,14 @@ export async function issueTeachingDecisions(db: Db, userId: string, algorithm: 
       selectedContent: { wordId: rule.wordId, senseId: rule.senseId, senseText: rule.senseText,
         contextId: rule.contextId, contextText: rule.contextText, promptVersion: rule.promptVersion },
       taskFormat: task.type, selectedMedium: rule.medium,
-      ruleVersions: { selection: config.selectionRuleVersion, presentation: config.presentationRuleVersion },
+      ruleVersions: { timing: config.timingRuleVersion, selection: config.selectionRuleVersion,
+        presentation: config.presentationRuleVersion },
       };
       await db.collection("teaching_exposures").insertOne(receipt);
       return { words: [{ id: String(word._id), word: word.word,
         meaning: receipt.selectedContent.senseText, example: receipt.selectedContent.contextText,
         level: word.level ?? "intermediate", timesReviewed: word.timesReviewed ?? 0,
-        teachingAlgorithm: isTeachingAlgorithm(word.teachingAlgorithm) ? word.teachingAlgorithm : null,
+        teachingAlgorithm: chosenAlgorithm,
         task, receiptId: String(receipt._id), medium: receipt.selectedMedium,
         selectedContent: { wordId: receipt.selectedContent.wordId, senseId: receipt.selectedContent.senseId,
           contextId: receipt.selectedContent.contextId, promptVersion: receipt.selectedContent.promptVersion },
@@ -69,7 +74,9 @@ export async function completeTeachingDecision(client: MongoClient, db: Db, user
           !["text", "text_audio"].includes(receipt.selectedMedium) ||
           (audioPlayed && receipt.selectedMedium !== "text_audio")) throw new TeachingDecisionConflict("Invalid or expired receipt");
       const currentRule = config.items.find((item) => item.wordId.toLowerCase() === vocabularyId.toLowerCase());
-      if (!currentRule || receipt.ruleVersions?.selection !== config.selectionRuleVersion ||
+      if (!currentRule || receipt.algorithm !== config.algorithm ||
+          receipt.ruleVersions?.timing !== config.timingRuleVersion ||
+          receipt.ruleVersions?.selection !== config.selectionRuleVersion ||
           receipt.ruleVersions?.presentation !== config.presentationRuleVersion ||
           receipt.selectedContent?.wordId?.toLowerCase() !== currentRule.wordId.toLowerCase() ||
           receipt.selectedContent?.senseId !== currentRule.senseId ||

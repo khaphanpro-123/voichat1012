@@ -9,7 +9,8 @@ const now = new Date("2026-12-05T12:00:00.000Z");
 const rule = { wordId: String(wordId), senseId: "sense-1", senseText: "sách",
   contextId: "context-1", contextText: "I read a book.", promptVersion: "prompt-v1",
   taskFormat: 1, medium: "text_audio" };
-const config = readTeachingDecisionConfig(JSON.stringify({ selectionRuleVersion: "selection-v1",
+const config = readTeachingDecisionConfig(JSON.stringify({ timingRuleVersion: "timing-v1", algorithm: "dart",
+  selectionRuleVersion: "selection-v1",
   presentationRuleVersion: "presentation-v1", items: [rule] }));
 
 describe("teacher-configured Preview teaching decisions", () => {
@@ -19,6 +20,7 @@ describe("teacher-configured Preview teaching decisions", () => {
     expect(() => readTeachingDecisionConfig(JSON.stringify({ ...config, items: [rule, rule] }))).toThrow();
     expect(() => readTeachingDecisionConfig(JSON.stringify({ ...config, items: [{ ...rule, medium: "video" }] }))).toThrow();
     expect(() => readTeachingDecisionConfig(JSON.stringify({ ...config, items: [{ ...rule, taskFormat: 4 }] }))).toThrow();
+    expect(() => readTeachingDecisionConfig(JSON.stringify({ ...config, algorithm: "client-choice" }))).toThrow();
     expect(taskFromTeacherRule("book", config.items[0]).type).toBe(1);
     expect(() => taskFromTeacherRule("book", { ...config.items[0], contextText: "No target here." })).toThrow();
   });
@@ -52,8 +54,9 @@ describe("teacher-configured Preview teaching decisions", () => {
     expect(find.mock.calls[0][0]).toMatchObject({ userId: owner,
       _id: { $in: [wordId] }, isLearned: { $ne: true } });
     expect(decision.words[0]).toMatchObject({ id: String(wordId), medium: "text_audio",
+      teachingAlgorithm: "dart",
       task: { type: 1 }, selectedContent: { senseId: "sense-1", contextId: "context-1", promptVersion: "prompt-v1" },
-      ruleVersions: { selection: "selection-v1", presentation: "presentation-v1" } });
+      ruleVersions: { timing: "timing-v1", selection: "selection-v1", presentation: "presentation-v1" } });
     const receipt = inserted.mock.calls[0][0] as any;
     expect(receipt).toMatchObject({ userId: owner, scheduleTime: now, taskFormat: 1,
       selectedMedium: "text_audio", previousCompletedTaskFormat: 3, status: "issued",
@@ -78,6 +81,18 @@ describe("teacher-configured Preview teaching decisions", () => {
     expect(inserted).toHaveBeenCalledTimes(1);
   });
 
+  it("does not issue a card when an existing word conflicts with the teacher timing rule", async () => {
+    const inserted = jest.fn();
+    const find = jest.fn(() => ({ toArray: async () => [
+      { _id: wordId, userId: owner, word: "book", timesReviewed: 0, teachingAlgorithm: "hlr" },
+    ] }));
+    const db: any = { collection: (name: string) => name === "vocabulary" ? { find } : { insertOne: inserted } };
+    const decision = await issueTeachingDecisions(db, owner, config.algorithm, config, now);
+    expect(decision.words).toEqual([]);
+    expect(decision.diagnostics).toEqual([{ wordId: String(wordId), code: "TIMING_RULE_CONFLICT" }]);
+    expect(inserted).not.toHaveBeenCalled();
+  });
+
   it("reports a legacy word with missing prior format and serves an unrelated fresh configured word", async () => {
     const freshId = new ObjectId();
     const freshRule = { ...rule, wordId: String(freshId), taskFormat: 0 };
@@ -99,7 +114,7 @@ describe("teacher-configured Preview teaching decisions", () => {
     const receiptId = new ObjectId();
     const receipt = { _id: receiptId, userId: owner, vocabularyId: wordId,
       status: "issued", algorithm: "dart", reviewCount: 1, taskFormat: 1, selectedMedium: "text_audio",
-      ruleVersions: { selection: "selection-v1", presentation: "presentation-v1" },
+      ruleVersions: { timing: "timing-v1", selection: "selection-v1", presentation: "presentation-v1" },
       selectedContent: { wordId: String(wordId), senseId: "sense-1", senseText: "sách",
         contextId: "context-1", contextText: "I read a book.", promptVersion: "prompt-v1" } };
     const word = { _id: wordId, userId: owner, word: "book", level: "beginner",
@@ -136,7 +151,7 @@ describe("teacher-configured Preview teaching decisions", () => {
     const receipt = { _id: new ObjectId(), userId: owner, vocabularyId: wordId,
       status: "issued", algorithm: "dart", reviewCount: 1, taskFormat: 1,
       selectedMedium: "text_audio", scheduleTime: new Date(now.getTime() - 86400000),
-      ruleVersions: { selection: "selection-v1", presentation: "presentation-v1" },
+      ruleVersions: { timing: "timing-v1", selection: "selection-v1", presentation: "presentation-v1" },
       selectedContent: { wordId: String(wordId), senseId: "sense-1", senseText: "sách",
         contextId: "context-1", contextText: "I read a book.", promptVersion: "prompt-v1" } };
     const vocabulary = { findOne: jest.fn(async () => ({ _id: wordId, userId: owner,
@@ -152,7 +167,7 @@ describe("teacher-configured Preview teaching decisions", () => {
   it("rejects a removed or changed active teacher rule before updating the word", async () => {
     const receipt = { _id: new ObjectId(), userId: owner, vocabularyId: wordId,
       status: "issued", algorithm: "dart", reviewCount: 0, taskFormat: 1,
-      selectedMedium: "text_audio", ruleVersions: { selection: "selection-v1", presentation: "presentation-v1" },
+      selectedMedium: "text_audio", ruleVersions: { timing: "timing-v1", selection: "selection-v1", presentation: "presentation-v1" },
       selectedContent: { wordId: String(wordId), senseId: "sense-1", senseText: "sách",
         contextId: "context-1", contextText: "I read a book.", promptVersion: "prompt-v1" } };
     const vocabulary = { findOne: jest.fn(), updateOne: jest.fn() };
@@ -162,6 +177,8 @@ describe("teacher-configured Preview teaching decisions", () => {
     const client: any = { startSession: () => session };
     for (const changed of [
       { ...config, items: [] },
+      { ...config, timingRuleVersion: "timing-v2" },
+      { ...config, algorithm: "hlr" as const },
       { ...config, selectionRuleVersion: "selection-v2" },
       { ...config, items: [{ ...config.items[0], senseText: "changed" }] },
     ]) {

@@ -10,7 +10,7 @@ type Word = { id: string; word: string; meaning: string; example: string; level:
   teachingAlgorithm: Algorithm | null; task: { type: 0 | 1 | 2 | 3; prompt: string; answerHint: string };
   receiptId?: string; medium?: "text" | "text_audio";
   selectedContent?: { wordId: string; senseId: string; contextId: string; promptVersion: string };
-  ruleVersions?: { selection: string; presentation: string } };
+  ruleVersions?: { timing: string; selection: string; presentation: string } };
 
 export default function TeachingReviewPage() {
   const [algorithm, setAlgorithm] = useState<Algorithm>("sm2");
@@ -107,7 +107,7 @@ export default function TeachingReviewPage() {
         <h2 className="text-3xl font-bold text-[#14243f] sm:text-4xl">{current.word}</h2>
         <p className="inline-flex rounded-full bg-[#e7effb] px-3 py-1 text-sm font-semibold text-[#304a84]">{typeLabels[current.task.type]}</p>
         <p className="text-lg leading-relaxed text-[#14243f]">{current.task.prompt}</p>
-        {current.receiptId && <p className="vt-muted text-xs">Quy tắc chọn: {current.ruleVersions?.selection}; ngữ cảnh: {current.selectedContent?.contextId}; nghĩa: {current.selectedContent?.senseId}; prompt: {current.selectedContent?.promptVersion}; cách trình bày: {current.ruleVersions?.presentation}.</p>}
+        {current.receiptId && <p className="vt-muted text-xs">Quy tắc thời điểm: {current.ruleVersions?.timing}; quy tắc chọn: {current.ruleVersions?.selection}; ngữ cảnh: {current.selectedContent?.contextId}; nghĩa: {current.selectedContent?.senseId}; prompt: {current.selectedContent?.promptVersion}; cách trình bày: {current.ruleVersions?.presentation}.</p>}
         {current.medium === "text_audio" && <div className="space-y-2">
           <button type="button" className="vt-button vt-button-secondary" onClick={() => {
             if (!("speechSynthesis" in window)) { setError("Trình duyệt chưa hỗ trợ đọc âm thanh; bạn vẫn có thể học bằng văn bản."); return; }

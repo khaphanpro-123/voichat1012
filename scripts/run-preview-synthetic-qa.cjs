@@ -84,6 +84,8 @@ function validateTeachingQaRules(raw) {
   let config;
   try { config = JSON.parse(raw); } catch { throw new Error("Invalid synthetic teaching QA rules"); }
   if (!config || !Array.isArray(config.items) || config.items.length !== 2 ||
+      typeof config.timingRuleVersion !== "string" || !config.timingRuleVersion.startsWith("synthetic-qa-") ||
+      !["sm2", "hlr", "dart"].includes(config.algorithm) ||
       typeof config.selectionRuleVersion !== "string" || !config.selectionRuleVersion.startsWith("synthetic-qa-") ||
       typeof config.presentationRuleVersion !== "string" || !config.presentationRuleVersion.startsWith("synthetic-qa-") ||
       config.items.some((item, index) => !/^[a-fA-F0-9]{24}$/.test(item?.wordId || "") ||
@@ -102,13 +104,9 @@ function validateTeachingQaRules(raw) {
 }
 
 function resolveTeachingQaRules(env) {
-  if (env.QA_REQUIRE_TEACHING !== undefined && !["true", "false"].includes(env.QA_REQUIRE_TEACHING)) {
-    throw new Error("QA_REQUIRE_TEACHING must be true or false");
-  }
+  if (env.QA_REQUIRE_TEACHING !== "true") throw new Error("QA_REQUIRE_TEACHING must be true");
   const rules = validateTeachingQaRules(env.QA_TEACHING_RULES_JSON);
-  if (env.QA_REQUIRE_TEACHING === "true" && !rules) {
-    throw new Error("Required synthetic teaching QA rules are missing");
-  }
+  if (!rules) throw new Error("Required synthetic teaching QA rules are missing");
   return rules;
 }
 
@@ -120,19 +118,20 @@ function qaOutcomeIsComplete(summary, requireTeaching) {
 }
 
 async function exerciseTeachingReview(session, otherSession, wordId, rule, config) {
-  const path = "/api/teaching-review?algorithm=dart";
+  const path = `/api/teaching-review?algorithm=${config.algorithm}`;
   const issued = await session.json(path);
   assertResult(issued, 200, (body) => body?.mode === "preview-three-decisions-test-only" &&
     body.words?.length === 1 && body.words[0].id === wordId &&
     /^[a-fA-F0-9]{24}$/.test(body.words[0].receiptId || "") &&
     body.words[0].task?.type === rule.taskFormat && body.words[0].medium === rule.medium &&
     body.words[0].selectedContent?.senseId === rule.senseId &&
+    body.words[0].ruleVersions?.timing === config.timingRuleVersion &&
     body.words[0].ruleVersions?.selection === config.selectionRuleVersion &&
     body.words[0].ruleVersions?.presentation === config.presentationRuleVersion);
   const receiptId = issued.body.words[0].receiptId;
   const answer = (actor, targetId = wordId, targetReceipt = receiptId) => actor.json("/api/teaching-review", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ vocabularyId: targetId, receiptId: targetReceipt, algorithm: "dart", quality: 3,
+    body: JSON.stringify({ vocabularyId: targetId, receiptId: targetReceipt, algorithm: config.algorithm, quality: 3,
       audioPlayed: false }),
   });
   // A different signed-in owner must not consume this receipt or review this word.
@@ -156,6 +155,8 @@ async function exerciseTeachingPair(sessions, teachingRules, db, ids, setStage) 
         !(persisted.issuedAt instanceof Date) || !(persisted.answeredAt instanceof Date) ||
         persisted.taskFormat !== rule.taskFormat || persisted.selectedMedium !== rule.medium ||
         persisted.selectedContent?.senseId !== rule.senseId ||
+        persisted.algorithm !== teachingRules.algorithm ||
+        persisted.ruleVersions?.timing !== teachingRules.timingRuleVersion ||
         persisted.ruleVersions?.selection !== teachingRules.selectionRuleVersion ||
         persisted.ruleVersions?.presentation !== teachingRules.presentationRuleVersion ||
         await db.collection("teaching_exposures").countDocuments({ userId: ids[index] }) !== 1 ||
@@ -326,7 +327,7 @@ async function main() {
   finally {
     if (client) try { await client.close(); } catch { /* No secret-bearing error output. */ }
     console.log(JSON.stringify(summary));
-    if (!qaOutcomeIsComplete(summary, process.env.QA_REQUIRE_TEACHING === "true")) process.exitCode = 1;
+    if (!qaOutcomeIsComplete(summary, true)) process.exitCode = 1;
   }
 }
 
