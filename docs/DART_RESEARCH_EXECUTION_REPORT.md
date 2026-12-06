@@ -623,6 +623,44 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   deployment, participant, student record, or research result was created by
   this typing change.
 
+### 2026-12-06 — admin WHEN–WHAT–HOW configurator v1: PASS (local/Preview design scope)
+
+- Commit `e64f61520cd5dc2db4811d900bc687d838202057` adds the dynamic admin page
+  `/admin/teaching-decisions` and POST-only validator endpoint
+  `/api/admin/teaching-decisions/config`.
+- Both page and endpoint fail closed unless the existing Preview-only three-
+  decision feature gate is active. The page also inherits the existing `/admin`
+  middleware role gate; the endpoint independently requires an authenticated
+  NextAuth admin session before parsing input.
+- The form covers WHEN algorithm/timing version, WHAT word/sense/context/prompt
+  identifiers and text, and HOW task format/medium/presentation version. The
+  server reuses the teaching-rule validator, restricts this operator tool to at
+  most two `synthetic-qa-*` labelled items, canonicalizes an explicit allowlist,
+  and returns `persisted:false` plus JSON for manual Preview configuration.
+- This page does not read or mutate environment variables, write a database,
+  enable research, or deploy the generated JSON. The `synthetic-qa-*` label
+  policy and warning reduce misuse but do not independently prove that an
+  entered ObjectId or text is synthetic.
+- Root command over five focused suites exited `0`: 5 suites / 37 tests passed,
+  including production/flag 404, unauthenticated 401, non-admin 403, canonical
+  no-secret reflection, malformed/non-synthetic rejection, ownership/replay,
+  and guarded cleanup contracts. `git diff --check` exited `0`.
+- Root TypeScript classification returned 191 repository-wide error headers and
+  zero matches for the teaching/operator/Preview QA paths. The full repository
+  gate therefore remains failed for unrelated debt.
+- Root `npm run build` exited `0` and generated 163 pages, including both new
+  routes. The build was unusually slow on the shared Windows workspace but did
+  not report a functional error; it continued to skip type validation/linting.
+- The independent AI reviewer found no P0/P1 in its worktree audit. It requested
+  clearer persistence/clipboard wording, which was incorporated before commit;
+  its final post-commit pass could not run because the agent workspace quota was
+  exhausted. Root repeated the complete focused test, type-filter, build, and
+  diff checks after those edits.
+- **Scope limit:** no live browser-authenticated Preview session, Atlas write,
+  Vercel environment update, deployment, real learner, participant, or study
+  result was produced. This is a configuration-preparation UI, not evidence of
+  learning effectiveness and not a self-service production configuration tool.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
