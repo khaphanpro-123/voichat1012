@@ -782,7 +782,7 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   independent review is an AI code review, not approval from a professor,
   accessibility specialist, school, ethics board or conference.
 
-### 2026-12-06 — DART/CARTS Workbench v3: PASS for source/build/Preview guards; production HOLD
+### 2026-12-06 — DART/CARTS Workbench v3: production deployed; authenticated visual review pending
 
 - Commit `89382c10898acdd3a9e6874e2c45f2d5887693ff` replaces the narrow DART
   explainer with a responsive blue/navy workbench. It lets an authenticated
@@ -813,11 +813,29 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   target `preview`. Authenticated Vercel CLI smoke observed login/register `200`,
   guest DART Lab `307` to login, runtime policy `200` with
   `{"paidAiDisabled":true}`, AI chat `503`, research/admin-research `404`, and
-  guest teaching-review/vocabulary-review `401`. Production was not promoted.
+  guest teaching-review/vocabulary-review `401`.
+- The user explicitly approved production promotion after the Preview handoff.
+  Preflight then found that the original Preview artifact carried `gitDirty=1`
+  metadata and that Production initially lacked `PAID_AI_DISABLED`. Promotion
+  was stopped. The operator added only `PAID_AI_DISABLED=true` to the Production
+  environment and created a clean detached worktree at exact approved code
+  commit `89382c1`; `.env.local` was removed without reading it and the tracked
+  worktree was clean. The independent AI reviewer rechecked the gate and passed
+  production deployment from that clean worktree.
+- Production deployment `dpl_8775XtPwrd5yMACTC4onkuKtVxTZ` reached `READY`
+  and Vercel assigned `https://voichat1012.vercel.app` to it. The build compiled,
+  generated 163/163 pages and used Production environment configuration. Direct
+  post-deploy smoke observed login/register `200`, guest DART Lab `307` to
+  `/auth/login`, runtime policy `200` with `{"paidAiDisabled":true}`, AI chat
+  `503`, research/admin-research `404`, and guest teaching-review plus
+  vocabulary-review `401`. The prior production deployment
+  `dpl_3U25ABSjeM4UY3rCpK9Muq6mxrmY` was retained as the recorded rollback target.
 - A real browser visit to the Preview was attempted, but Vercel Deployment
   Protection redirected to Vercel login. No credential was entered and no guard
   was weakened, so desktop/mobile screenshots and authenticated interaction
-  remain unverified. Reviewer therefore holds production pending visual review.
+  remain unverified. The user approved production with that disclosed limitation;
+  authenticated visual/interaction review remains a follow-up, not a completed
+  verification.
 - **UI/content change log for manuscript synchronization:**
   `app/dashboard-new/dart-lab/page.tsx` introduces the labels `DART / CARTS
   Workbench`, `DART fixed-weight demo`, `CARTS-Lite context choice`, and `Full
@@ -829,11 +847,12 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   reconciled in the current manuscript
   `DART_JETDE_CONCEPTUAL_MANUSCRIPT_SUBMISSION_DRAFT.docx`; they must not be
   copied as an empirical result or as evidence that full CARTS is implemented.
-- **Scope limit:** no production alias, Atlas write, learner account, learner
-  record, participant, IRB/OSF status, approval, model fit or research result was
-  created. `CARTS-Lite` is project UI terminology for a component sandbox, not a
-  validated full CARTS method. The independent review is simulated AI review,
-  not approval by a professor, statistician, school, ethics board or venue.
+- **Scope limit:** the production alias was updated, but no Atlas write, learner
+  account, learner record, participant, IRB/OSF status, research approval, model
+  fit or research result was created. `CARTS-Lite` is project UI terminology for
+  a component sandbox, not a validated full CARTS method. The independent review
+  is simulated AI review, not approval by a professor, statistician, school,
+  ethics board or venue.
 
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
