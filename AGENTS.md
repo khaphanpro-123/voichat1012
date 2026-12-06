@@ -60,6 +60,12 @@ Config comes from `.env` / `.env.local` (dev) and `.env.production`, generated v
 
 Jest + ts-jest, tests live only in `__tests__/` (`jest.config.js` `roots`). Coverage is currently scoped to `lib/phraseExtractor/**` and `lib/vocabularyFlashcardExtractor.ts` (see `collectCoverageFrom`) — that's what `npm run test:coverage` measures, not the whole repo. `@/*` path alias maps to repo root, matching `tsconfig.json`.
 
+## Vercel delivery rule
+
+After each verified website fix, deploy the exact reviewed commit to the existing Vercel project `voichat1012` as a Preview. Wait for `READY`, then record the commit, deployment ID, Preview URL, build result, and relevant HTTP smoke checks. Never create a replacement Vercel project to bypass a blocker, and never claim a deployment from source/build evidence alone.
+
+Preview deployment is the default automatic delivery step; production promotion is not. Promote `https://voichat1012.vercel.app` only after the user explicitly approves the exact Preview/commit. Preserve auth/API guards, `PAID_AI_DISABLED`, research default-off, and all other safety gates during Preview and production delivery.
+
 ## Repo hygiene notes
 
 - The repo root has a large number of one-off `write-*.js`, `fix-*.js`, and `debug-*.html`/`.py` scripts and dozens of `*_SUMMARY.md`/`STEP*.md`/`ARCHITECTURE_PART*.md` docs from prior implementation sessions. They're historical artifacts, not part of the build — don't assume they reflect current code without checking, and don't add new ones for routine work.
