@@ -782,6 +782,59 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   independent review is an AI code review, not approval from a professor,
   accessibility specialist, school, ethics board or conference.
 
+### 2026-12-06 — DART/CARTS Workbench v3: PASS for source/build/Preview guards; production HOLD
+
+- Commit `89382c10898acdd3a9e6874e2c45f2d5887693ff` replaces the narrow DART
+  explainer with a responsive blue/navy workbench. It lets an authenticated
+  teaching user change one of three synthetic profiles and a target-recall
+  slider, then renders a deterministic WHEN/WHAT/HOW decision receipt. The
+  helper calls the existing TypeScript DART feature/schedule functions and the
+  existing max-min context-diversity selector. It has no fetch, database or LLM
+  call and does not persist output.
+- Evidence boundaries are explicit in the UI and helper: `DART fixed demo`
+  means fixed source-code weights, not fitted study parameters; `CARTS-Lite`
+  means only the rule-based context-diversity sandbox; full state-encoder/PPO
+  CARTS is labelled `Chưa bật`. The UI says the values are synthetic, are not
+  learner data or research results, and do not show comparative effectiveness.
+- The independent AI reviewer found and blocked an initial correctness error:
+  the receipt reported target recall at the raw interval even when the displayed
+  interval was clamped to one day. The final helper recomputes recall at the
+  displayed interval and the regression test enforces that invariant. Reviewer
+  follow-up found no open P0/P1 and passed commit `89382c1`; its 8 suites / 68
+  tests and independent `npm run build` both exited `0`. Root focused verification
+  after the final mobile/copy polish passed 3 suites / 12 tests, and the earlier
+  complete policy set passed 4 suites / 24 tests. `git diff --check` exited `0`.
+- Root `npm run build` after the correctness fix exited `0`, generated 163/163
+  pages and included `/dashboard-new/dart-lab` at approximately 10 kB route size
+  and 172 kB first load. Full repository TypeScript still exits non-zero with
+  191 baseline diagnostics; filtering the four v3 files returned zero matches.
+- Vercel Preview deployment `dpl_7sA4eknyALHpz9fuUBJNDfp1isbq` reached `READY`
+  at `https://voichat1012-pexc6hh8w-khaphanpro-123s-projects.vercel.app` with
+  target `preview`. Authenticated Vercel CLI smoke observed login/register `200`,
+  guest DART Lab `307` to login, runtime policy `200` with
+  `{"paidAiDisabled":true}`, AI chat `503`, research/admin-research `404`, and
+  guest teaching-review/vocabulary-review `401`. Production was not promoted.
+- A real browser visit to the Preview was attempted, but Vercel Deployment
+  Protection redirected to Vercel login. No credential was entered and no guard
+  was weakened, so desktop/mobile screenshots and authenticated interaction
+  remain unverified. Reviewer therefore holds production pending visual review.
+- **UI/content change log for manuscript synchronization:**
+  `app/dashboard-new/dart-lab/page.tsx` introduces the labels `DART / CARTS
+  Workbench`, `DART fixed-weight demo`, `CARTS-Lite context choice`, and `Full
+  CARTS / PPO — Chưa bật`; preserves the project expansion `Difficulty-Adaptive
+  Retrieval Timing`; states that HLR is nested at alpha=0; and distinguishes
+  half-life from the target recall that determines the review interval.
+  `lib/dartLabDemo.ts` is the executable source for the synthetic three-profile
+  receipt and policy version `dart-lab-v3-fixed-demo`. These terms should be
+  reconciled in the current manuscript
+  `DART_JETDE_CONCEPTUAL_MANUSCRIPT_SUBMISSION_DRAFT.docx`; they must not be
+  copied as an empirical result or as evidence that full CARTS is implemented.
+- **Scope limit:** no production alias, Atlas write, learner account, learner
+  record, participant, IRB/OSF status, approval, model fit or research result was
+  created. `CARTS-Lite` is project UI terminology for a component sandbox, not a
+  validated full CARTS method. The independent review is simulated AI review,
+  not approval by a professor, statistician, school, ethics board or venue.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
