@@ -60,6 +60,37 @@ export function readTeachingDecisionConfig(raw: unknown): TeachingDecisionConfig
   return config as unknown as TeachingDecisionConfig;
 }
 
+export function canonicalTeachingDecisionConfig(config: TeachingDecisionConfig): TeachingDecisionConfig {
+  return {
+    timingRuleVersion: config.timingRuleVersion,
+    algorithm: config.algorithm,
+    selectionRuleVersion: config.selectionRuleVersion,
+    presentationRuleVersion: config.presentationRuleVersion,
+    items: config.items.map((item) => ({
+      wordId: item.wordId,
+      senseId: item.senseId,
+      senseText: item.senseText.trim(),
+      contextId: item.contextId,
+      contextText: item.contextText.trim(),
+      promptVersion: item.promptVersion,
+      taskFormat: item.taskFormat,
+      medium: item.medium,
+    })),
+  };
+}
+
+export function readSyntheticTeachingOperatorConfig(raw: unknown): TeachingDecisionConfig {
+  const config = canonicalTeachingDecisionConfig(readTeachingDecisionConfig(raw));
+  const syntheticLabel = (value: string) => value.startsWith("synthetic-qa-");
+  if (config.items.length > 2 || !syntheticLabel(config.timingRuleVersion) ||
+      !syntheticLabel(config.selectionRuleVersion) || !syntheticLabel(config.presentationRuleVersion) ||
+      config.items.some((item) => !syntheticLabel(item.senseId) || !syntheticLabel(item.contextId) ||
+        !syntheticLabel(item.promptVersion))) {
+    throw new Error("Operator config must be isolated synthetic QA data");
+  }
+  return config;
+}
+
 export function taskFromTeacherRule(word: string, rule: TeachingDecisionRule) {
   const term = word.trim();
   const context = rule.contextText.trim();

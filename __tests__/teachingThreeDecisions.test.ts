@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
-import { readTeachingDecisionConfig, taskFromTeacherRule, teachingDecisionsEnabled } from "@/lib/teachingDecisionRules";
+import { canonicalTeachingDecisionConfig, readSyntheticTeachingOperatorConfig,
+  readTeachingDecisionConfig, taskFromTeacherRule, teachingDecisionsEnabled } from "@/lib/teachingDecisionRules";
 import { predictTeachingRecallBeforeResponse, previousCompletedTeachingTask, scheduleTeachingReview } from "@/lib/teachingScheduler";
 import { issueTeachingDecisions, completeTeachingDecision, TeachingDecisionConflict } from "@/lib/teachingDecisionFlow";
 
@@ -23,6 +24,20 @@ describe("teacher-configured Preview teaching decisions", () => {
     expect(() => readTeachingDecisionConfig(JSON.stringify({ ...config, algorithm: "client-choice" }))).toThrow();
     expect(taskFromTeacherRule("book", config.items[0]).type).toBe(1);
     expect(() => taskFromTeacherRule("book", { ...config.items[0], contextText: "No target here." })).toThrow();
+  });
+
+  it("canonicalizes only allowlisted fields and restricts operator config to synthetic QA", () => {
+    const withExtra = readTeachingDecisionConfig(JSON.stringify({ ...config, secret: "not-returned",
+      items: [{ ...rule, privateToken: "not-returned" }] }));
+    expect(JSON.stringify(canonicalTeachingDecisionConfig(withExtra))).not.toContain("not-returned");
+    const synthetic = { ...config, timingRuleVersion: "synthetic-qa-timing-1",
+      selectionRuleVersion: "synthetic-qa-selection-1", presentationRuleVersion: "synthetic-qa-presentation-1",
+      items: [{ ...rule, senseId: "synthetic-qa-a", contextId: "synthetic-qa-context-a",
+        promptVersion: "synthetic-qa-prompt-a" }] };
+    expect(readSyntheticTeachingOperatorConfig(JSON.stringify(synthetic))).toEqual(synthetic);
+    expect(() => readSyntheticTeachingOperatorConfig(JSON.stringify({ ...synthetic,
+      items: [...synthetic.items, { ...synthetic.items[0], wordId: "111111111111111111111111" },
+        { ...synthetic.items[0], wordId: "222222222222222222222222" }] }))).toThrow();
   });
 
   it("predicts before the current response using the previous completed format", () => {
