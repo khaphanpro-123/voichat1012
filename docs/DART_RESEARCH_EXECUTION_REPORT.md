@@ -593,6 +593,36 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   exposing values. Only after that may the authenticated synthetic runner and
   cleanup be executed against an exact Preview URL.
 
+### 2026-12-06 — WHEN–WHAT–HOW TypeScript gate: PASS for scoped path; FAIL repository-wide
+
+- Commit `8d21f4c92c58c7fe512fe7ab490083ed15d3fc97` adds explicit MongoDB
+  vocabulary-record typing to the teaching decision flow and route and fixes
+  Jest mock-call typing. It changes three files and does not intentionally
+  change runtime behavior.
+- Before this patch, the scoped path had 17 direct diagnostics: six `TS2559`
+  errors across the teaching route/flow and eleven `TS2493`/`TS2532` errors in
+  the teaching decision test. The preceding report-only commit did not change
+  those code paths.
+- Root command `npx tsc --noEmit --pretty false` still exited `1` with 191
+  TypeScript error headers across the repository. Filtering those diagnostics
+  for `teachingDecision`, `teaching-review`, `teachingThreeDecisions`, and
+  `previewSynthetic` returned zero. Therefore the DART teaching/Preview QA path
+  is type-clean under this gate, but the repository is not.
+- Root regression command over the four focused suites exited `0`: 4 suites /
+  32 tests passed. `git diff --check 9c3a53a..8d21f4c` exited `0`.
+- The independent AI reviewer repeated the focused tests and TypeScript
+  classification. After concurrent `.next` builds were stopped, its independent
+  `npm run build` exited `0` and generated 162 pages. It found no P0/P1 in this
+  scoped patch.
+- **Remaining risk:** full-repository TypeScript debt remains outside this
+  patch, concentrated in legacy media/UI, survey, generated Next route types,
+  research routes/tests, and older libraries/scripts. The current Next build
+  skips type validation, so a successful build must not be described as a clean
+  repository-wide type gate.
+- **Scope limit:** no Atlas connection, deployed Preview E2E, production
+  deployment, participant, student record, or research result was created by
+  this typing change.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
