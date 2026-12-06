@@ -695,6 +695,44 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   session, database operation, learner record, participant, approval, or study
   result was created. Production was not modified by this source audit.
 
+### 2026-12-06 — VietTalk redesign v1: PASS (source/test/build scope)
+
+- Commit `e62a6a41d337e5b383929688637b70065fc4fdaf` introduces shared VietTalk
+  visual tokens and reusable shell/title/subtitle/status/card/button/input
+  primitives across landing, login/register, dashboard shell, dashboard home,
+  teaching review, chat fallback, and DART Lab container. It adds global focus
+  and reduced-motion behavior without changing auth/API permissions.
+- A new read-only `/api/runtime-policy` route exposes only the non-secret
+  `paidAiDisabled` boolean with `private, no-store`. Its client hook fails closed
+  while the value is unknown. In no-paid mode, dashboard navigation, CTA, and
+  Floating AI entries for paid-AI surfaces are hidden; direct chat navigation
+  shows a teaching-safe unavailable state instead of invoking blocked provider
+  APIs. Teaching dashboard, vocabulary, and teaching-review paths remain.
+- Landing copy is capability-neutral in no-paid mode and DART Lab retains its
+  explicit demo/synthetic warning. The research and Preview feature gates were
+  not changed; `TEACHING_THREE_DECISIONS_ENABLED` remains default-off and
+  Preview-only.
+- Root verification command over eight focused suites exited `0`: 8 suites /
+  65 tests passed. Coverage includes runtime-policy output/cache behavior,
+  fail-closed paid UI hiding, shared token presence, neutral landing wording,
+  public evidence boundaries, no-paid middleware, teaching scheduler/receipts,
+  operator guard, and cleanup contracts. `git diff --check` exited `0`.
+- Root TypeScript classification returned 191 repository-wide error headers
+  and zero matches for the redesigned files. Root `npm run build` exited `0`
+  and generated 163 pages; the build still skips type validation/linting.
+- An independent AI reviewer found no open P0/P1 and repeated six suites / 46
+  passing tests plus a clean commit diff check. It retained P2 items: paid-on
+  chat and DART Lab still have stronger legacy palettes; runtime policy can be
+  fetched by both shell and page; and no authenticated browser/database smoke
+  was performed.
+- Local browser visual regression was attempted, but the browser tool reported
+  that local browser access was unavailable for this chat. Therefore no 360px,
+  tablet, or authenticated screenshot review is claimed.
+- **Scope limit:** no Vercel Preview/production deployment, production
+  promotion, Atlas operation, student data, participant, approval, or research
+  result was created. This PASS is limited to source review, automated tests,
+  TypeScript filtering, and build output.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
