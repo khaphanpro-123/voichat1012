@@ -882,8 +882,11 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   made.
 - Vercel Preview deployment `dpl_4oSQVnRKcSZhJndobnboZUjenxVx` reached `READY`
   at `https://voichat1012-fqoievk6g-khaphanpro-123s-projects.vercel.app` from a
-  clean detached worktree at exact commit `bca6156`; target is `preview`, not
-  production. Authenticated Vercel CLI smoke observed login/register `200`,
+  detached worktree at exact code commit `bca6156`; target is `preview`, not
+  production. `vercel link` added only its ignored local environment file and a
+  local `.gitignore` entry; neither value was read, printed or committed, so this
+  is exact-code provenance rather than a claim that the linked worktree remained
+  completely clean. Authenticated Vercel CLI smoke observed login/register `200`,
   guest DART Lab `307`, runtime policy `200` with
   `{"paidAiDisabled":true}`, AI chat `503`, research/admin-research `404`, and
   guest teaching-review plus vocabulary-review `401`.
