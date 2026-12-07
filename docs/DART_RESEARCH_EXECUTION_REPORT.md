@@ -915,6 +915,68 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   here is simulated AI code review, not external academic or accessibility
   approval.
 
+### 2026-12-07 — DART v1 design and OSF-ready data scaffold: Preview PASS; live research NO-GO
+
+- Code commit `f4f9ab1` adds a bounded DART v1 prediction design: the retrieval
+  format and pre-response features from completed event `t` may predict recall
+  at decision/outcome `t+1`. The prediction is formed before the `t+1` response.
+  It is explicitly separate from an educational policy-effect estimand. The
+  proposed WHEN-WHAT-HOW/CARTS extension remains future work; the scaffold does
+  not claim that content or delivery policy has been learned or evaluated.
+- Three unsafe legacy POST routes (`/api/research/enrol`,
+  `/api/research/schedule`, and `/api/research/review`) now call a fixed
+  server-side hard stop before parsing a request, reading auth headers, opening
+  a database, or calling task/AI code. Both research feature flags together are
+  insufficient to open them. Historical route-logic tests explicitly mock that
+  stop and therefore are not evidence that those routes are live.
+- `lib/researchDb.ts` no longer falls back to generic product Mongo variables.
+  Its resolver requires explicit research variables, rejects product/teaching
+  database names and URI paths, and pins the cached configuration fingerprint.
+  The new authority/admin gate is a structural pure contract only; it is not
+  connected to a verified institutional approval registry or live data route.
+- `research/export_logs.py` is locked to `--synthetic-example` and an explicit
+  output directory. Its CLI uses an in-memory fixture, does not import or connect
+  MongoDB, removes raw participant codes/exact dates/arbitrary feature vectors,
+  validates allowlisted fields, and writes a `SYNTHETIC_ONLY` marker. It cannot
+  export approved-study or live data in this version.
+- The OSF/data package consists of
+  `research/OSF_DART_PROJECT_SETUP.md`,
+  `research/DART_DATA_DICTIONARY.csv`,
+  `research/DART_DATA_PROCESSING_PLAN.md`,
+  `research/DART_V1_RESEARCH_DESIGN_PACK.md`, and
+  `research/DART_MANUSCRIPT_DELTA_LOG.md`. These are preparation artifacts, not
+  an OSF registration or ethics approval. Public OSF content is limited to
+  protocol/codebook/code/synthetic examples. Minor-related data remains
+  controlled access only after institutional authorization, guardian permission
+  and pupil assent as applicable, plus ethics/data-protection determination.
+  The current grade 6-9 teaching class is not a research cohort.
+- Root verification: `git diff --check` exited `0`; the four scaffold suites
+  passed 13/13 synthetic tests; legacy-route compatibility plus hard-stop tests
+  passed 32/32; and `python -m unittest research.test_export_logs -v` passed
+  10/10. `npm run build` exited `0` and generated 163/163 pages. Full
+  `npx tsc --noEmit --pretty false` exits `2` on repository-wide legacy
+  diagnostics, with no diagnostic in the new scaffold files. `npm run lint`
+  exits `1` because `next lint` opens the unconfigured interactive ESLint setup;
+  no clean lint claim is made.
+- Preview deployment `dpl_6mEdEJjVcdes54nKzUftzC384y5g` reached `READY` at
+  `https://voichat1012-mc6wlqbth-khaphanpro-123s-projects.vercel.app` on the
+  existing `voichat1012` project. Authenticated Vercel CLI smoke observed login
+  `200`, guest DART Lab `307`, runtime policy `200` with
+  `{"paidAiDisabled":true}`, AI chat `503`, all three legacy research routes
+  `404`, and guest teaching review `401`. No production promotion occurred.
+- **Manuscript/backup status:** the exact academic content delta is listed in
+  `research/DART_MANUSCRIPT_DELTA_LOG.md`; the Word manuscript was not edited by
+  this code task. Drive backup was not performed because no usable Drive/browser
+  connector was available in this run; Git and the Preview are not substitutes
+  for the required Drive backup.
+- **Remaining live-study blockers:** verified institutional/ethics/consent
+  registry; frozen population/protocol and power/analysis plan; isolated
+  connection-bound research models and newly designed routes; approved retention,
+  withdrawal and deletion operations; analysis-pipeline reconciliation; and
+  external acceptance/security testing. The independent reviewer verdict is PASS
+  for the local fail-closed scaffold and NO-GO for recruitment, real-data export,
+  OSF registration/publication or live research.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
