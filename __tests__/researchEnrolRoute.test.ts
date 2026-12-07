@@ -27,6 +27,9 @@
 process.env.RESEARCH_SALT =
   "test-salt-abcdefghijklmnopqrstuvwxyz-0123456789-only-for-tests";
 
+// Historical route-logic tests explicitly bypass the production hard stop.
+jest.mock("@/lib/researchLegacyGate", () => ({ legacyResearchRouteUnavailable: () => null }));
+
 const participants: any[] = [];
 const submissions: any[] = [];
 

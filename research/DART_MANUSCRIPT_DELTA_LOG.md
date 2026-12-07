@@ -1,0 +1,3 @@
+# DART manuscript delta log
+
+2026-12-07 proposal delta (no Word manuscript edited): frame v1 as prediction of next delayed recall from previous completed retrieval format against matched HLR. Separate prediction performance from future policy evaluation; defer WHEN–WHAT–HOW/CARTS. Remove any unverified IRB/OSF/recruitment/results or comparative benefit claim. Specify grouped holdout, calibration/discrimination, productive scoring, missingness and exposure. Mark population, final metric, horizon, power and retention as unresolved. Cite `DART_V1_RESEARCH_DESIGN_PACK.md` as proposal and retain historical drafts for provenance; do not treat them as a registered or approved design.

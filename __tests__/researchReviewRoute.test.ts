@@ -18,6 +18,8 @@
 
 // In-memory reviewlogs store the mocked ReviewLog writes to. Reset per test.
 const reviewLogs: any[] = [];
+// Historical route-logic tests explicitly bypass the production hard stop.
+jest.mock("@/lib/researchLegacyGate", () => ({ legacyResearchRouteUnavailable: () => null }));
 const consumedReceipts = new Set<string>();
 
 jest.mock("@/lib/db", () => ({

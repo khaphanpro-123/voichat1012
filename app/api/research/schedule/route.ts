@@ -1,3 +1,4 @@
+// Historical scheduling prototype; production hard-404 until refactored.
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Participant from "@/app/models/Participant";
@@ -13,6 +14,7 @@ import { generateRetrievalTask } from "@/lib/retrievalTaskGenerator";
 import { getVersionStamp, hashPrompt } from "@/lib/researchVersion";
 import { issueResearchDecisionReceipt } from "@/lib/researchDecisionReceipt";
 import { sanitiseForClient } from "@/lib/experimentBlinding";
+import { legacyResearchRouteUnavailable } from "@/lib/researchLegacyGate";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,8 @@ function badRequest(message: string, status = 400) {
  * the signed token and Participant record, never from request JSON.
  */
 export async function POST(req: NextRequest) {
+  const unavailable = legacyResearchRouteUnavailable();
+  if (unavailable) return unavailable;
   const participantCode = verifyRequest(req.headers.get("authorization"));
   if (!participantCode) return badRequest("Missing or invalid Authorization: Bearer token", 401);
 

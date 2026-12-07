@@ -1,4 +1,6 @@
 const generated = jest.fn();
+// Historical route-logic tests explicitly bypass the production hard stop.
+jest.mock("@/lib/researchLegacyGate", () => ({ legacyResearchRouteUnavailable: () => null }));
 const decided = jest.fn(() => ({ retrievalType: 1, heuristicRetrievalType: 1, epsilon: 0, explorationSelected: false }));
 const issued = jest.fn(() => ({ receiptId: "receipt-1", token: "opaque.receipt", expiresAt: new Date("2026-10-16T00:20:00.000Z") }));
 const created: any[] = [];

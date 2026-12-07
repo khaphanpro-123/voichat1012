@@ -1,0 +1,26 @@
+realm,field,type,allowed_or_format,source,required,identifiability,retention,validation
+teaching,classId,opaque id,server assigned,classroom server,yes,indirect,teacher controlled deletion,teaching only
+teaching,studentCode,string,school issued code,teacher provisioning,yes,identifying within school,teacher controlled deletion,never research export
+teaching,teachingExposureId,opaque id,server assigned,teaching receipt,yes,pseudonymous,teacher controlled deletion,never relabel as research
+teaching,score,number,local lesson rubric,teaching response,no,indirect,teacher controlled deletion,not study evidence
+research,participantId,opaque id,24 hex internal id,approved server registry,yes,pseudonymous,approved plan pending,never browser supplied as proof of consent
+research,cohortId,opaque id,24 hex internal id,approved server registry,yes,indirect,approved plan pending,server verified
+research,eventId,opaque id,unique receipt id,research server,yes,pseudonymous,approved plan pending,unique within study
+research,itemId,opaque id,versioned item id,research content registry,yes,indirect,approved plan pending,approved item only
+research,senseId,string,versioned sense id,approved content registry,no,indirect,approved plan pending,controlled vocabulary
+research,contextId,string,versioned context id,approved content registry,no,indirect,approved plan pending,controlled vocabulary
+research,promptVersion,string,version tag,approved content registry,yes,nonidentifying,approved plan pending,immutable at issue
+research,ruleVersion,string,version tag,approved protocol config,yes,nonidentifying,approved plan pending,immutable at issue
+research,scheduleTime,datetime,UTC ISO timestamp,research scheduler,yes,indirect,approved plan pending,before response
+research,issuedAt,datetime,UTC ISO timestamp,research server,yes,indirect,approved plan pending,at or before exposure
+research,taskFormat,string,approved format enum,research receipt,yes,nonidentifying,approved plan pending,immutable at issue
+research,medium,string,approved medium enum,research receipt,yes,nonidentifying,approved plan pending,immutable at issue
+research,previousCompletedTaskFormat,string,prior completed event format,lagged event history,no,nonidentifying,approved plan pending,must be strictly earlier than current outcome
+research,predictedProbability,number,0 to 1 frozen model,research scheduler,no,nonidentifying,approved plan pending,computed before current response
+research,answeredAt,datetime,UTC ISO timestamp,research response,no,indirect,approved plan pending,after issue
+research,outcomeCorrect,boolean,true or false,predefined scoring rubric,no,indirect,approved plan pending,next event outcome only
+research,missingnessReason,string,predefined enum,research follow-up,no,indirect,approved plan pending,not silently coded incorrect
+research,rawAnswer,prohibited,never export,learner response,no,direct or sensitive,not collected in analysis export,reject field
+research,participantCode,prohibited,never export,school identity map,no,identifying,school controlled only,reject field
+research,email,prohibited,never export,identity system,no,identifying,school controlled only,reject field
+research,audio,prohibited,never export,learner response,no,sensitive,not collected in analysis export,reject field

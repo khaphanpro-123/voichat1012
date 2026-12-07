@@ -1,5 +1,5 @@
 // app/api/research/review/route.ts
-// Research-grade write path for a single retrieval attempt.
+// Historical research write prototype; production hard-404 until refactored.
 //
 // DIFFERENT from /api/vocabulary-review — that endpoint runs the app's SRS
 // scheduler (SM-2 fallback with DART inference for learners not in a study).
@@ -36,6 +36,7 @@ import { initialResearchSm2State, transitionResearchSm2State } from "@/lib/resea
 import { scoreResearchAnswer } from "@/lib/researchAnswerScoring";
 import { runResearchTransaction } from "@/lib/researchTransaction";
 import { transitionResearchTimingState } from "@/lib/researchTiming";
+import { legacyResearchRouteUnavailable } from "@/lib/researchLegacyGate";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,8 @@ function badRequest(msg: string, status = 400) {
 }
 
 export async function POST(req: NextRequest) {
+  const unavailable = legacyResearchRouteUnavailable();
+  if (unavailable) return unavailable;
   const participantCode = verifyRequest(req.headers.get("authorization"));
   if (!participantCode) {
     return badRequest(

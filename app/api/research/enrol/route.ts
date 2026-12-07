@@ -1,5 +1,5 @@
 // app/api/research/enrol/route.ts
-// One-shot enrolment for the RCT.
+// Historical one-shot enrolment prototype; production hard-404 until refactored.
 //
 // Called after the participant has:
 //   1. Signed the electronic consent form (client hashes the signed doc)
@@ -21,6 +21,7 @@ import PretestSubmission from "@/app/models/PretestSubmission";
 import { assignCondition, LIVE_ARMS } from "@/lib/experimentAssignment";
 import { toOpaque } from "@/lib/experimentBlinding";
 import { issueParticipantToken } from "@/lib/participantAuth";
+import { legacyResearchRouteUnavailable } from "@/lib/researchLegacyGate";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,8 @@ function bad(msg: string, status = 400) {
 }
 
 export async function POST(req: NextRequest) {
+  const unavailable = legacyResearchRouteUnavailable();
+  if (unavailable) return unavailable;
   let body: EnrolRequest;
   try {
     body = await req.json();
