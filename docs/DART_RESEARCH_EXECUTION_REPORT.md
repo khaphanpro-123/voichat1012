@@ -854,6 +854,64 @@ without `.env.research` still correctly exits 1 before any connection attempt.
   is simulated AI review, not approval by a professor, statistician, school,
   ethics board or venue.
 
+### 2026-12-07 — DART/CARTS Workbench v4: Preview READY; production unchanged
+
+- Commit `bca6156490612d6b6c8cc3cded83863d3a1b7b27` refines only the DART Lab
+  teaching/demo surface and its static evidence-boundary test. The page now uses
+  a shorter blue/navy header, places the synthetic profile and target-recall
+  controls before the result, removes the nested `<main>`, keeps WHEN/WHAT cards
+  single-column until `2xl`, makes HOW full width with an actual example prompt,
+  and moves technical detail into one progressive disclosure. One screen-reader
+  live region announces the recalculated result; controls retain at least 44 px
+  target height and reduced-motion-safe transitions.
+- The independent AI reviewer blocked two earlier variants. First, the inner
+  result grid would have left about 118 px of text width per card around a 1024
+  px dashboard viewport; the final version delays that split to `2xl`. Second,
+  the UI initially implied that the algorithm selected the vocabulary word.
+  The final copy accurately states that the synthetic profile supplies the word,
+  while the demo calculates timing, selects a diverse context, and suggests a
+  task. The regression test rejects the removed `Ôn nội dung nào?` claim.
+- Verified commands on the final patch: `git diff --check` exited `0`; focused
+  Jest for `dartLabDemo`, `designSystemRuntimePolicy`,
+  `productionTeachingSurface`, and `paidAiPolicy` passed 4 suites / 24 tests;
+  targeted TSX transpilation exited `0`. A sequential clean `npm run build`
+  exited `0`, compiled successfully and generated 163/163 pages. Full
+  `npx tsc --noEmit --pretty false` still exits `2` with repository-wide legacy
+  diagnostics outside the two v4 files; the production build explicitly skips
+  full type and lint validation, so no clean whole-repository TypeScript claim is
+  made.
+- Vercel Preview deployment `dpl_4oSQVnRKcSZhJndobnboZUjenxVx` reached `READY`
+  at `https://voichat1012-fqoievk6g-khaphanpro-123s-projects.vercel.app` from a
+  clean detached worktree at exact commit `bca6156`; target is `preview`, not
+  production. Authenticated Vercel CLI smoke observed login/register `200`,
+  guest DART Lab `307`, runtime policy `200` with
+  `{"paidAiDisabled":true}`, AI chat `503`, research/admin-research `404`, and
+  guest teaching-review plus vocabulary-review `401`.
+- The existing v0 project `khaphanpro-123s-projects/voichat1012` was inspected as
+  a design reference. No v0 chat, generated branch, new Vercel project or
+  production publish was created in this cycle. The v4 patch uses the repository's
+  existing Tailwind/shadcn-style primitives and shared VietTalk tokens instead
+  of importing unreviewed generated code.
+- **Visual-review blocker:** Windows computer use stopped because it could not
+  determine the active browser URL with enough confidence. Therefore no final
+  Preview desktop/mobile screenshot, keyboard walk-through, zoom-200% check or
+  authenticated interaction is claimed. The HTTP guard checks and static
+  responsive review do not replace that visual acceptance step.
+- **UI/content change log for manuscript synchronization:**
+  `app/dashboard-new/dart-lab/page.tsx` now uses `Từ mẫu và ngữ cảnh` rather
+  than claiming the policy chooses a word; describes DART as
+  `Difficulty-Adaptive Retrieval Timing`; labels the values as client-side,
+  fixed-weight, synthetic and not an approved research configuration; and states
+  that CARTS-Lite selects context without an LLM or PPO while full CARTS/PPO is
+  not enabled. These interface labels describe software behavior only and must
+  not be copied into the manuscript as empirical results.
+- **Scope limit:** production remains deployment
+  `dpl_8775XtPwrd5yMACTC4onkuKtVxTZ` until a separate user approval after visual
+  acceptance. No Atlas write, account, learner, participant, research data,
+  model fit, ethics/OSF approval or study result was created. Reviewer approval
+  here is simulated AI code review, not external academic or accessibility
+  approval.
+
 ### 2026-10-17 — server-scored review and atomic SM-2 write path: PASS (unit/static scope only)
 
 - Published commits: `88278d` (transactional review route), `6a63d33` (active task lease and SM-2 due check), `aea3366` (client no longer receives the answer key for authenticated study tasks), `cbcfa52` (research word-bank IDs accepted by `ReviewLog`), `bcc21e7` (required partial unique active-task index), `20886fd` / `bcad91c` (server scoring and transaction helper), and associated tests through `baa527a`.
