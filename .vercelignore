@@ -1,5 +1,7 @@
 # Vercel ignore file
 .next/
+.next.stale-build-v4/
+error.log
 node_modules/
 .git/
 *.md
