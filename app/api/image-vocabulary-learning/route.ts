@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserApiKeys } from "@/lib/getUserApiKey";
 import { callAI, parseJsonFromAI } from "@/lib/aiProvider";
 import { connectDB } from "@/lib/db";
+import { isPaidAiDisabled } from "@/lib/paidAiPolicy";
+import { isValidImageSentenceAssessment } from "@/lib/imageSentenceFeedback";
 
 /**
  * Image Vocabulary Learning API
@@ -222,7 +224,6 @@ async function checkSentence(sentence: string, targetWord: string, keys: any) {
     .replace(/{word}/g, targetWord)
     .replace("{sentence}", sentence);
 
-  console.log(`[checkSentence] Checking: "${sentence}" with target word: "${targetWord}"`);
   
   const result = await callAI(prompt, keys, { temperature: 0.2, maxTokens: 1200 });
   
@@ -231,35 +232,11 @@ async function checkSentence(sentence: string, targetWord: string, keys: any) {
     throw new Error(result.error);
   }
   
-  console.log("[checkSentence] AI response:", result.content.substring(0, 500));
   
   const parsed = parseJsonFromAI(result.content);
   
-  if (!parsed) {
-    console.error("[checkSentence] Failed to parse JSON from AI response");
-    // Return a default error response if parsing fails
-    return {
-      isCorrect: false,
-      hasTargetWord: true,
-      originalSentence: sentence,
-      correctedSentence: sentence,
-      errors: [{
-        type: "parse_error",
-        errorWord: "",
-        errorPosition: "",
-        errorIndex: 0,
-        original: sentence,
-        corrected: sentence,
-        errorMessage: "Không thể phân tích câu. Vui lòng thử lại.",
-        explanation: "Could not parse AI response",
-        explanationVi: "Hệ thống gặp lỗi khi phân tích. Vui lòng thử lại."
-      }],
-      vietnameseTranslation: "",
-      encouragement: "Hãy thử lại nhé! "
-    };
-  }
+  if (!isValidImageSentenceAssessment(parsed)) throw new Error("INVALID_ASSESSMENT");
   
-  console.log("[checkSentence] Parsed result:", JSON.stringify(parsed).substring(0, 500));
   return parsed;
 }
 
@@ -356,6 +333,11 @@ async function saveError(userId: string, original: string, corrected: string, er
 
 // POST handler
 export async function POST(req: NextRequest) {
+  // Also protect direct/internal route calls, including the vision path.
+  if (isPaidAiDisabled()) {
+    return NextResponse.json({ success: false, error: "PAID_AI_DISABLED",
+      message: "AI checking is disabled by the no-paid policy." }, { status: 503 });
+  }
   try {
     const body = await req.json();
     const { action, userId = "anonymous" } = body;
@@ -418,6 +400,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, message: "Thiếu câu hoặc từ vựng" }, { status: 400 });
         }
         const result = await checkSentence(sentence, targetWord, keys);
+        let persistence = { status: userId === "anonymous" ? "anonymous" : "not_needed", savedErrorCount: 0 };
         
         // Auto-save errors to GrammarError model if sentence has errors
         // Skip punctuation errors (not important for user)
@@ -433,7 +416,7 @@ export async function POST(req: NextRequest) {
               // Check if this error already exists (avoid duplicates)
               const existing = await GrammarError.findOne({
                 userId,
-                sentence: sentence.toLowerCase().trim(),
+                sentence,
                 errorType: error.type
               });
               
@@ -450,15 +433,17 @@ export async function POST(req: NextRequest) {
                   source: "image_learning"
                 });
               }
+              persistence.savedErrorCount += 1;
             }
-            console.log(`[checkSentence] Auto-saved ${errorsToSave.length} errors for user ${userId} (skipped punctuation)`);
+            persistence.status = errorsToSave.length > 0 ? "saved" : "not_needed";
           } catch (saveErr) {
-            console.error("[checkSentence] Error auto-saving grammar errors:", saveErr);
+            console.error("[checkSentence] Grammar history persistence failed");
+            persistence = { status: "failed", savedErrorCount: 0 };
             // Don't fail the request if saving errors fails
           }
         }
         
-        return NextResponse.json({ success: true, data: result });
+        return NextResponse.json({ success: true, data: result, persistence });
       }
 
       // Step 5: Generate sample sentences
@@ -527,10 +512,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, message: "Invalid action" }, { status: 400 });
     }
   } catch (err: any) {
-    console.error("Image vocabulary learning error:", err);
+    console.error("Image vocabulary learning request failed");
     
     // Check for specific error types
     const errorMessage = err.message || "";
+    if (errorMessage === "INVALID_ASSESSMENT") {
+      return NextResponse.json({ success: false, error: "INVALID_ASSESSMENT",
+        message: "Chưa nhận được kết quả kiểm tra hợp lệ; câu chưa được chấm." }, { status: 502 });
+    }
     
     // Detect expired/invalid key errors
     if (errorMessage.includes("401") || errorMessage.includes("403") || 

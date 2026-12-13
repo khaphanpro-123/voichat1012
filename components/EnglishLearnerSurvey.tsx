@@ -17,8 +17,8 @@ const SURVEY_PARTS = {
     title: "PHẦN 1: ĐỘNG LỰC HỌC TẬP",
     description: "Tìm hiểu lý do bạn muốn học tiếng Anh",
     items: [
-      { code: "MOV1", text: "Tôi học tiếng Anh chủ yếu để đi du lịch nước ngoài." },
-      { code: "MOV2", text: "Thành thạo tiếng Anh sẽ giúp ích trực tiếp cho công việc/sự nghiệp của tôi." },
+      { code: "MOV1", text: "Tôi muốn dùng tiếng Anh để tìm hiểu những điều mới ngoài bài học ở trường." },
+      { code: "MOV2", text: "Tôi muốn dùng tiếng Anh tốt hơn trong các môn học và hoạt động ở trường." },
       { code: "MOV3", text: "Tôi học tiếng Anh để giao tiếp với bạn bè/người thân nước ngoài." },
       { code: "MOV4", text: "Tôi học tiếng Anh vì yêu thích văn hóa phương Tây (phim, nhạc, sách)." },
       { code: "MOV5", text: "Tôi học tiếng Anh đơn giản vì thích khám phá ngôn ngữ mới." },
@@ -28,7 +28,7 @@ const SURVEY_PARTS = {
     title: "PHẦN 2: KINH NGHIỆM & NỀN TẢNG",
     description: "Đánh giá trình độ hiện tại của bạn",
     items: [
-      { code: "EXP1", text: "Tôi đã học tiếng Anh ở trường từ cấp 2/cấp 3." },
+      { code: "EXP1", text: "Tôi đã được học tiếng Anh ở trường trước năm học này." },
       { code: "EXP2", text: "Tôi có thể nghe hiểu được các cuộc hội thoại tiếng Anh cơ bản." },
       { code: "EXP3", text: "Tôi có thể tự giới thiệu bản thân bằng tiếng Anh." },
       { code: "EXP4", text: "Tôi đã từng học tại trung tâm Anh ngữ hoặc tự học online." },
@@ -53,8 +53,8 @@ const SURVEY_PARTS = {
       { code: "GOA1", text: "Mục tiêu của tôi là giao tiếp thành thạo trong cuộc sống hàng ngày." },
       { code: "GOA2", text: "Kỹ năng đọc hiểu là quan trọng nhất với tôi." },
       { code: "GOA3", text: "Tôi muốn xem phim, nghe nhạc tiếng Anh không cần phụ đề." },
-      { code: "GOA4", text: "Viết email/văn bản tiếng Anh là một trong những mục tiêu chính." },
-      { code: "GOA5", text: "Tôi đang chuẩn bị cho các kỳ thi (IELTS, TOEIC, TOEFL)." },
+      { code: "GOA4", text: "Tôi muốn viết được câu và đoạn văn tiếng Anh rõ nghĩa." },
+      { code: "GOA5", text: "Tôi muốn sử dụng tiếng Anh tốt hơn trong bài học và bài kiểm tra ở trường." },
     ],
   },
   CHA: {

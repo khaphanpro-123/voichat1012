@@ -44,6 +44,7 @@ const ERROR_TYPE_MAP: Record<string, { label: string; suggestion: string }> = {
 
 export default function LearningHistory({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [totalErrors, setTotalErrors] = useState(0);
   const [errorsByType, setErrorsByType] = useState<ErrorStat[]>([]);
   const [expandedError, setExpandedError] = useState<string | null>(null);
@@ -62,15 +63,16 @@ export default function LearningHistory({ userId }: { userId: string }) {
 
   const fetchErrors = async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
-      const res = await fetch(`/api/grammar-errors?userId=${userId}&limit=100`);
+      const res = await fetch(`/api/grammar-errors?userId=${encodeURIComponent(userId)}&limit=100`);
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setTotalErrors(data.totalErrors || 0);
         setErrorsByType(data.errorsByType || []);
-      }
+      } else setLoadFailed(true);
     } catch (error) {
-      console.error("Fetch errors:", error);
+      setLoadFailed(true);
     }
     setLoading(false);
   };
@@ -181,6 +183,13 @@ export default function LearningHistory({ userId }: { userId: string }) {
     );
   }
 
+  if (loadFailed) {
+    return <div role="alert" className="text-center p-12 bg-white rounded-2xl shadow-lg">
+      <p className="text-amber-700 mb-4">Chưa tải được lịch sử lỗi. Không thể xác nhận lịch sử đang trống.</p>
+      <button onClick={fetchErrors} className="px-4 py-2 bg-teal-500 text-white rounded-lg">Thử tải lại</button>
+    </div>;
+  }
+
   if (totalErrors === 0) {
     return (
       <div className="text-center p-12 bg-white rounded-2xl shadow-lg">
@@ -188,7 +197,7 @@ export default function LearningHistory({ userId }: { userId: string }) {
           <span className="text-4xl"></span>
         </div>
         <h3 className="text-xl font-bold text-gray-700 mb-2">Chưa có lỗi nào được ghi nhận</h3>
-        <p className="text-gray-500 mb-4">Bắt đầu học và viết câu để hệ thống ghi nhận lỗi tự động!</p>
+        <p className="text-gray-500 mb-4">Đây là lịch sử lỗi ngữ pháp đã lưu, không phải tất cả lượt luyện tập. Câu đúng, câu chưa chấm và lỗi chỉ về dấu câu không xuất hiện ở đây.</p>
         <a href="/dashboard-new/image-learning" className="inline-flex items-center gap-2 px-4 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600">
           <ImageIcon className="w-4 h-4" /> Bắt đầu học ngay
         </a>
@@ -206,7 +215,7 @@ export default function LearningHistory({ userId }: { userId: string }) {
           </div>
           <div>
             <h2 className="text-xl font-bold text-gray-800">Phân tích lỗi sai</h2>
-            <p className="text-sm text-gray-500">Lỗi được tự động ghi nhận khi bạn viết câu</p>
+            <p className="text-sm text-gray-500">Chỉ hiển thị lỗi ngữ pháp đã kiểm tra và lưu thành công</p>
           </div>
         </div>
         
@@ -243,10 +252,10 @@ export default function LearningHistory({ userId }: { userId: string }) {
                 <div>
                   <h4 className="font-semibold text-blue-800 mb-2">Cách hệ thống hoạt động</h4>
                   <ul className="text-sm text-blue-700 space-y-1">
-                    <li>• <strong>Tự động ghi nhận</strong>: Khi bạn viết câu sai trong phần học từ vựng, lỗi được lưu tự động</li>
+                    <li>• <strong>Ghi nhận lỗi</strong>: Chỉ lỗi được kiểm tra hợp lệ và lưu thành công mới xuất hiện; không gồm câu đúng hoặc chưa chấm</li>
                     <li>• <strong>Phân loại lỗi</strong>: Ngữ pháp (chia động từ, mạo từ, chính tả...)</li>
                     <li>• <strong>Sửa lỗi trực tiếp</strong>: Click "Sửa lỗi này" để luyện tập, sửa đúng thì lỗi sẽ biến mất</li>
-                    <li>• <strong>Không cần lưu thủ công</strong>: Hệ thống tự động lưu khi kiểm tra câu</li>
+                    <li>• <strong>Xác nhận lưu</strong>: Kiểm tra thông báo lưu ở trang kết quả; lỗi chỉ về dấu câu không được lưu ở đây</li>
                   </ul>
                 </div>
               </div>

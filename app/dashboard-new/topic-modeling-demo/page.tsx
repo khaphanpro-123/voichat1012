@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useRuntimePolicy } from "@/lib/useRuntimePolicy";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,6 +40,7 @@ export default function TopicModelingDemoPage() {
   const [result, setResult] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { paidAiDisabled } = useRuntimePolicy();
 
   const loadSampleText = () => {
     const sampleText = `Machine Learning and Artificial Intelligence
@@ -66,6 +68,10 @@ Sustainable development requires innovative approaches that balance economic gro
   };
 
   const testTopicModeling = async () => {
+    if (paidAiDisabled) {
+      setError("Phân nhóm từ đang tạm tắt trong chế độ không phát sinh chi phí.");
+      return;
+    }
     if (!documentText.trim()) {
       setError("Vui lòng nhập văn bản hoặc tải sample text");
       return;
@@ -93,7 +99,7 @@ Sustainable development requires innovative approaches that balance economic gro
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
         setResult(data);
         
         // Save topics to localStorage for vocabulary page
@@ -106,7 +112,7 @@ Sustainable development requires innovative approaches that balance economic gro
           }
         }
       } else {
-        setError(data.detail || "Đã xảy ra lỗi khi xử lý văn bản");
+        setError("Không thể phân nhóm từ lúc này. Dịch vụ xử lý tài liệu chưa phản hồi thành công; hãy thử lại sau.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đã xảy ra lỗi kết nối");
@@ -218,7 +224,7 @@ Sustainable development requires innovative approaches that balance economic gro
           <CardContent>
             <Button
               onClick={testTopicModeling}
-              disabled={loading || !documentText.trim()}
+              disabled={paidAiDisabled || loading || !documentText.trim()}
               className="w-full mb-4"
               size="lg"
             >
@@ -234,6 +240,8 @@ Sustainable development requires innovative approaches that balance economic gro
                 </>
               )}
             </Button>
+
+            {paidAiDisabled && <p className="mb-4 text-sm text-amber-700" role="status">Phân nhóm từ đang tạm tắt trong chế độ không phát sinh chi phí. Văn bản mẫu chỉ để xem giao diện; hệ thống sẽ không gửi văn bản lên dịch vụ xử lý.</p>}
 
             {error && (
               <Alert variant="destructive" className="mb-4">

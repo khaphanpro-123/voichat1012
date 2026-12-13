@@ -11,6 +11,7 @@ import {
   Key, ExternalLink
 } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
+import { readImageSentenceFeedback } from "@/lib/imageSentenceFeedback";
 
 // ============================================
 // EXPANDED IMAGE DATABASE - 100+ images across 10 topics
@@ -153,7 +154,9 @@ const LAST_REFRESH_KEY = "image_vocab_last_refresh";
 
 interface SentenceCheck {
   sentence: string;
-  isCorrect: boolean;
+  isCorrect: boolean | null;
+  savedErrorCount?: number;
+  feedbackMessage?: string;
   correctedSentence: string;
   errors: Array<{
     type: string;
@@ -377,18 +380,12 @@ export default function ImageVocabularyLearning() {
           return;
         }
 
-        if (data.success) {
-          results.push({ sentence, hasTargetWord, isDuplicate, ...data.data });
-        } else {
-          results.push({
-            sentence, hasTargetWord, isDuplicate, isCorrect: false,
-            correctedSentence: "", errors: [], vietnameseTranslation: ""
-          });
-        }
+        results.push({ sentence, hasTargetWord, isDuplicate,
+          ...readImageSentenceFeedback(res.ok, data) });
       } catch {
         results.push({
-          sentence, hasTargetWord, isDuplicate, isCorrect: false,
-          correctedSentence: "", errors: [], vietnameseTranslation: ""
+          sentence, hasTargetWord, isDuplicate,
+          ...readImageSentenceFeedback(false, null)
         });
       }
     }
@@ -436,18 +433,21 @@ export default function ImageVocabularyLearning() {
         return;
       }
 
-      if (data.success) {
+      {
         const newChecked = [...checkedSentences];
         newChecked[editingIndex] = {
           sentence: editedSentence,
           hasTargetWord: true,
           isDuplicate: false,
-          ...data.data
+          ...readImageSentenceFeedback(res.ok, data)
         };
         setCheckedSentences(newChecked);
       }
-    } catch (err) {
-      console.error("Recheck error:", err);
+    } catch {
+      const newChecked = [...checkedSentences];
+      newChecked[editingIndex] = { sentence: editedSentence, hasTargetWord: true, isDuplicate: false,
+        ...readImageSentenceFeedback(false, null) };
+      setCheckedSentences(newChecked);
     } finally {
       setIsLoading(false);
       setEditingIndex(null);
@@ -481,7 +481,9 @@ export default function ImageVocabularyLearning() {
   };
 
   const correctCount = checkedSentences.filter(s => s.isCorrect).length;
-  const wrongCount = checkedSentences.filter(s => !s.isCorrect).length;
+  const wrongCount = checkedSentences.filter(s => s.isCorrect === false).length;
+  const uncheckedCount = checkedSentences.filter(s => s.isCorrect === null).length;
+  const savedErrorCount = checkedSentences.reduce((total, s) => total + (s.savedErrorCount || 0), 0);
 
   // Error type labels
   const getErrorTypeLabel = (type: string): string => {
@@ -967,11 +969,12 @@ export default function ImageVocabularyLearning() {
                     <XCircle className="w-5 h-5 text-red-400" />
                     <span className="text-red-300 font-medium">{wrongCount} câu cần sửa</span>
                   </div>
+                  {uncheckedCount > 0 && <span className="text-amber-300 font-medium">{uncheckedCount} câu chưa chấm</span>}
                 </div>
                 <div className="flex gap-2">
-                  {wrongCount > 0 && (
+                  {savedErrorCount > 0 && (
                     <span className="px-4 py-2 bg-orange-500/20 text-orange-300 rounded-lg font-medium flex items-center gap-2 text-sm">
-                      <Check className="w-4 h-4" /> Lỗi đã tự động lưu
+                      <Check className="w-4 h-4" /> Đã xác nhận lưu {savedErrorCount} lỗi
                     </span>
                   )}
                   <button
@@ -994,7 +997,7 @@ export default function ImageVocabularyLearning() {
                 <div className="space-y-4">
                   {checkedSentences.map((s, i) => (
                     <div key={i} className={`p-4 rounded-xl transition-all ${
-                      s.isCorrect ? "bg-green-500/10 border border-green-500/30" : "bg-red-500/10 border border-red-500/30"
+                      s.isCorrect === null ? "bg-amber-500/10 border border-amber-500/30" : s.isCorrect ? "bg-green-500/10 border border-green-500/30" : "bg-red-500/10 border border-red-500/30"
                     }`}>
                       {editingIndex === i ? (
                         <div className="space-y-3">
@@ -1024,7 +1027,9 @@ export default function ImageVocabularyLearning() {
                         </div>
                       ) : (
                         <div className="flex items-start gap-3">
-                          {s.isCorrect ? (
+                          {s.isCorrect === null ? (
+                            <AlertCircle className="w-6 h-6 text-amber-400 flex-shrink-0 mt-0.5" />
+                          ) : s.isCorrect ? (
                             <CheckCircle2 className="w-6 h-6 text-green-400 flex-shrink-0 mt-0.5" />
                           ) : (
                             <XCircle className="w-6 h-6 text-red-400 flex-shrink-0 mt-0.5" />
@@ -1043,6 +1048,7 @@ export default function ImageVocabularyLearning() {
                                 </button>
                               )}
                             </div>
+                            {s.feedbackMessage && <p role="status" className="text-amber-300 text-sm mt-2">{s.feedbackMessage}</p>}
 
                             {!s.isCorrect && s.correctedSentence && (
                               <p className="text-green-300 text-sm mt-1 flex items-center gap-1">
