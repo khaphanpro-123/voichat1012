@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import GrammarError from "@/app/models/GrammarError";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+
+async function ownerId() {
+  const session = await getServerSession(authOptions);
+  const id = (session?.user as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" && /^[a-fA-F0-9]{24}$/.test(id) ? id : null;
+}
 
 // GET - Lấy danh sách lỗi sai của user
 export async function GET(req: NextRequest) {
   try {
-    const userId = req.nextUrl.searchParams.get("userId");
-    const limit = parseInt(req.nextUrl.searchParams.get("limit") || "100");
+    const userId = await ownerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
+    const requestedId = req.nextUrl.searchParams.get("userId");
+    if (requestedId && requestedId !== userId) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    const limit = Math.min(100, Math.max(1, parseInt(req.nextUrl.searchParams.get("limit") || "100") || 100));
     const errorType = req.nextUrl.searchParams.get("errorType");
 
     if (!userId) {
@@ -64,8 +75,11 @@ export async function GET(req: NextRequest) {
 // POST - Lưu lỗi sai mới
 export async function POST(req: NextRequest) {
   try {
+    const userId = await ownerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
     const body = await req.json();
-    const { userId, sentence, correctedSentence, errorType, errorWord, errorMessage, explanation, targetWord, source } = body;
+    if (body.userId && body.userId !== userId) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    const { sentence, correctedSentence, errorType, errorWord, errorMessage, explanation, targetWord, source } = body;
 
     if (!userId || userId === "anonymous") {
       return NextResponse.json({ success: false, message: "Cần đăng nhập để lưu lỗi" }, { status: 401 });
@@ -112,8 +126,11 @@ export async function POST(req: NextRequest) {
 // DELETE - Xóa lỗi (nếu user muốn)
 export async function DELETE(req: NextRequest) {
   try {
+    const userId = await ownerId();
+    if (!userId) return NextResponse.json({ success: false, message: "Please sign in" }, { status: 401 });
     const body = await req.json();
-    const { userId, errorId, clearAll, sentence, errorType } = body;
+    if (body.userId && body.userId !== userId) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    const { errorId, clearAll, sentence, errorType } = body;
 
     if (!userId) {
       return NextResponse.json({ success: false, message: "userId required" }, { status: 400 });

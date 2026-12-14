@@ -3,10 +3,18 @@ import { connectDB } from "@/lib/db";
 import User, { IUser } from "@/app/models/User";
 import mongoose from "mongoose";
 import { getAuthUser } from "@/lib/auth";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
 
 export async function GET(_: NextRequest, context: { params: Promise<{ id: string }> }) {
-  await connectDB();
   const { id } = await context.params;
+
+  const session = await getServerSession(authOptions);
+  const sessionId = (session?.user as { id?: unknown } | undefined)?.id;
+  if (sessionId !== id) {
+    return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+  }
+  await connectDB();
 
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return NextResponse.json({ success: false, message: "Invalid user id" }, { status: 400 });

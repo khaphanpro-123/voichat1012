@@ -128,7 +128,7 @@ export async function completeTeachingDecision(client: MongoClient, db: Db, user
           response: { kind: "self_rating", quality, audioPlayedReportedByClient: audioPlayed,
             mediumReportedByClient: audioPlayed ? "text_audio" : "text" } } }, { session });
       if (consumed.matchedCount !== 1) throw new TeachingDecisionConflict("Receipt already used");
-      result = { success: true, algorithm, retrievalType: receipt.taskFormat,
+      result = { success: true, receiptId: String(receipt._id), algorithm, retrievalType: receipt.taskFormat,
         nextReviewDate: schedule.nextReviewDate, intervalDays: schedule.interval,
         model: schedule.weights ? "fixed teaching prototype" : "SM-2 teaching" };
     });

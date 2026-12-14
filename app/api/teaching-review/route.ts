@@ -32,6 +32,46 @@ export async function GET(req: NextRequest) {
     if (!userId) return bad("Please sign in", 401);
     if (!(await hasActivePreviewAccount(userId))) return bad("Account no longer active", 401);
     const params = req.nextUrl.searchParams;
+    // This view only reads committed teaching state. It must not issue a new
+    // decision receipt merely because a learner opens or refreshes history.
+    if (params.get("view") === "progress") {
+      const client = await getClientPromise();
+      const db = client.db(getAppDbName());
+      const now = new Date();
+      const [totals, recentWords, receipts] = await Promise.all([
+        db.collection("vocabulary").aggregate([
+          { $match: { userId } },
+          { $group: { _id: null, vocabularyCount: { $sum: 1 },
+            reviewCounterTotal: { $sum: { $cond: [
+              { $in: ["$teachingAlgorithm", ["sm2", "hlr", "dart"]] },
+              { $ifNull: ["$timesReviewed", 0] }, 0] } },
+            dueCount: { $sum: { $cond: [{ $and: [
+              { $ne: ["$isLearned", true] },
+              { $lte: [{ $ifNull: ["$nextReviewDate", now] }, now] },
+            ] }, 1, 0] } } } },
+        ]).toArray(),
+        db.collection("vocabulary").find({ userId, lastReviewedAt: { $exists: true },
+          teachingAlgorithm: { $in: ["sm2", "hlr", "dart"] } }, { projection: {
+          word: 1, timesReviewed: 1, nextReviewDate: 1, lastReviewedAt: 1, teachingAlgorithm: 1,
+        } }).sort({ lastReviewedAt: -1 }).limit(20).toArray(),
+        db.collection("teaching_exposures").find({ userId, status: "answered" }, { projection: {
+          answeredAt: 1, algorithm: 1, taskFormat: 1, "selectedContent.senseText": 1,
+          "response.quality": 1,
+        } }).sort({ answeredAt: -1 }).limit(20).toArray(),
+      ]);
+      const total = totals[0];
+      return NextResponse.json({ success: true, mode: "teaching-only",
+        progress: { vocabularyCount: total?.vocabularyCount ?? 0,
+          reviewCounterTotal: total?.reviewCounterTotal ?? 0, dueCount: total?.dueCount ?? 0 },
+        // Latest state per word is not a complete event history.
+        recentWords: recentWords.map((word) => ({ id: String(word._id), word: word.word,
+          timesReviewed: word.timesReviewed ?? 0, algorithm: word.teachingAlgorithm,
+          lastReviewedAt: word.lastReviewedAt, nextReviewDate: word.nextReviewDate ?? null })),
+        receipts: receipts.map((receipt) => ({ id: String(receipt._id), answeredAt: receipt.answeredAt,
+          algorithm: receipt.algorithm, taskFormat: receipt.taskFormat,
+          senseText: receipt.selectedContent?.senseText ?? "", quality: receipt.response?.quality })),
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const limitText = params.get("limit") ?? "20";
     if (!/^\d+$/.test(limitText) || Number(limitText) < 1 || Number(limitText) > 50) return bad("Invalid limit");
     const threeDecisions = teachingDecisionsEnabled();

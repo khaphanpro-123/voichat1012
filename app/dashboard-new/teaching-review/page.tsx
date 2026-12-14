@@ -11,6 +11,13 @@ type Word = { id: string; word: string; meaning: string; example: string; level:
   receiptId?: string; medium?: "text" | "text_audio";
   selectedContent?: { wordId: string; senseId: string; contextId: string; promptVersion: string };
   ruleVersions?: { timing: string; selection: string; presentation: string } };
+type TeachingProgress = {
+  progress: { vocabularyCount: number; reviewCounterTotal: number; dueCount: number };
+  recentWords: { id: string; word: string; algorithm: string; timesReviewed: number;
+    lastReviewedAt: string; nextReviewDate: string | null }[];
+  receipts: { id: string; answeredAt: string; algorithm: string; senseText: string; quality: number }[];
+};
+const displayTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN") : "Chưa có lịch";
 
 export default function TeachingReviewPage() {
   const [algorithm, setAlgorithm] = useState<Algorithm>("sm2");
@@ -22,6 +29,19 @@ export default function TeachingReviewPage() {
   const [audioPlayedReceiptId, setAudioPlayedReceiptId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [progress, setProgress] = useState<TeachingProgress | null>(null);
+  const [progressError, setProgressError] = useState("");
+  const loadProgress = useCallback(async () => {
+    try {
+      const response = await fetch("/api/teaching-review?view=progress", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || data.success !== true) throw new Error("Không tải được tiến độ đã lưu. Hãy thử tải lại.");
+      setProgress(data);
+      setProgressError("");
+    } catch {
+      setProgressError("Không tải được tiến độ đã lưu. Hãy thử tải lại; chưa thể xác nhận danh sách đang trống.");
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +66,7 @@ export default function TeachingReviewPage() {
   }, [algorithm]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadProgress(); }, [loadProgress]);
 
   async function rate(quality: number) {
     const current = words[0];
@@ -61,14 +82,15 @@ export default function TeachingReviewPage() {
             audioPlayed: audioPlayedReceiptId === current.receiptId } : {}) }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(response.status === 409 ? `${data.message || "Bài ôn đã thay đổi."} Hãy tải lại.` : data.message || "Không lưu được bài ôn.");
+      if (!response.ok || data.success !== true) throw new Error(response.status === 409 ? `${data.message || "Bài ôn đã thay đổi."} Hãy tải lại.` : data.message || "Không lưu được bài ôn.");
       // Preview issues one receipt for the card being displayed. Fetch the next
       // card only after this response commits; never consume prefetched receipts.
       setWords((previous) => current.receiptId ? [] : previous.slice(1));
       setReveal(false);
       setWritten("");
       setAudioPlayedReceiptId(null);
-      setMessage(`Đã lưu với ${data.algorithm.toUpperCase()}; dự kiến ôn lại sau ${data.intervalDays} ngày.`);
+      setMessage(`Đã lưu với ${data.algorithm.toUpperCase()}; dự kiến ôn lại sau ${data.intervalDays} ngày.${data.receiptId ? ` Mã biên nhận: ${data.receiptId}.` : ""}`);
+      await loadProgress();
       if (current.receiptId) await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không lưu được bài ôn.");
@@ -135,6 +157,35 @@ export default function TeachingReviewPage() {
       </section>}
       {error && <p role="alert" className="vt-status vt-status-danger">{error}</p>}
       {message && <p role="status" className="vt-status vt-status-success">{message}</p>}
+      <section className="vt-card space-y-4 p-5 sm:p-6" aria-labelledby="teaching-progress-title">
+        <h2 id="teaching-progress-title" className="text-xl font-bold text-[#14243f]">Tiến độ dạy học đã lưu</h2>
+        <p className="vt-muted text-sm">Mức nhớ là tự đánh giá, không phải điểm kiểm tra hay kết quả nghiên cứu. Không lưu nội dung câu trả lời bạn gõ.</p>
+        {progressError ? <p role="alert" className="vt-status vt-status-danger">{progressError}</p> : !progress ? <p role="status">Đang tải tiến độ…</p> : <>
+          <dl className="grid grid-cols-3 gap-3 text-center">
+            <div><dt className="vt-muted text-sm">Từ trong kho</dt><dd className="text-xl font-bold">{progress.progress.vocabularyCount}</dd></div>
+            <div><dt className="vt-muted text-sm">Tổng bộ đếm lượt ôn</dt><dd className="text-xl font-bold">{progress.progress.reviewCounterTotal}</dd></div>
+            <div><dt className="vt-muted text-sm">Từ đến hạn</dt><dd className="text-xl font-bold">{progress.progress.dueCount}</dd></div>
+          </dl>
+          <p className="vt-muted text-sm">Bộ đếm của các từ đang dùng lịch SM-2/HLR/DART có thể bao gồm hoạt động trước khi gắn lịch dạy học; không phải số biên nhận hoàn tất.</p>
+          <h3 className="font-semibold">Trạng thái gần nhất của từng từ</h3>
+          <p className="vt-muted text-sm">Tối đa 20 từ mới ôn gần đây; đây không phải nhật ký đầy đủ từng lượt ôn.</p>
+          {!progress.recentWords.length ? <p className="vt-muted">Chưa có từ được ôn và lưu bằng lịch dạy học.</p> : <ul className="space-y-3">
+            {progress.recentWords.map(word => <li key={word.id} className="rounded-xl border border-[#dbe3ef] p-3">
+              <strong>{word.word}</strong> · {word.algorithm.toUpperCase()} · {word.timesReviewed} lượt
+              <p className="vt-muted text-sm">Đã ôn: {displayTime(word.lastReviewedAt)} · Ôn tiếp: {displayTime(word.nextReviewDate)}</p>
+            </li>)}
+          </ul>}
+          <h3 className="font-semibold">Biên nhận hoàn tất ba quyết định</h3>
+          <p className="vt-muted text-sm">Chỉ chế độ thử ba quyết định phát hành biên nhận; chế độ ôn thông thường lưu tiến độ từng từ ở trên.</p>
+          {!progress.receipts.length ? <p className="vt-muted">Chưa có biên nhận hoàn tất.</p> : <ul className="space-y-3">
+            {progress.receipts.map(receipt => <li key={receipt.id} className="rounded-xl border border-[#dbe3ef] p-3 text-sm">
+              <p>{receipt.senseText} · {receipt.algorithm.toUpperCase()} · Tự đánh giá: {receipt.quality}/5</p>
+              <p className="vt-muted">{displayTime(receipt.answeredAt)} · Mã: <span className="break-all">{receipt.id}</span></p>
+            </li>)}
+          </ul>}
+        </>}
+        <button type="button" onClick={() => void loadProgress()} className="vt-button vt-button-secondary">Tải lại tiến độ</button>
+      </section>
       <button type="button" onClick={() => void load()} disabled={loading || busy} className="vt-button vt-button-secondary gap-2"><RotateCcw size={16} aria-hidden="true" /> Tải lại danh sách</button>
       </div>
     </div>

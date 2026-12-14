@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import mongoose from "mongoose";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/authOptions";
+
+async function authorizedOwner(pathId: string) {
+  const session = await getServerSession(authOptions);
+  const id = (session?.user as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" && id === pathId && /^[a-fA-F0-9]{24}$/.test(id);
+}
 
 // User Profile Schema
 const UserProfileSchema = new mongoose.Schema({
@@ -34,8 +42,9 @@ export async function GET(
   context: { params: Promise<{ userId: string }> }
 ) {
   try {
-    await connectDB();
     const { userId } = await context.params;
+    if (!(await authorizedOwner(userId))) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    await connectDB();
 
     let profile = await UserProfile.findOne({ userId });
     
@@ -68,16 +77,18 @@ export async function PUT(
   context: { params: Promise<{ userId: string }> }
 ) {
   try {
-    await connectDB();
     const { userId } = await context.params;
+    if (!(await authorizedOwner(userId))) return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    await connectDB();
     const body = await request.json();
-
-    // Update timestamp
-    body.updatedAt = new Date();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ success: false, message: "Invalid profile" }, { status: 400 });
+    const allowed = ["fullName", "phone", "dateOfBirth", "gender", "country", "nativeLanguage", "learningGoals", "level", "avatar", "bio", "interests"];
+    const update: Record<string, unknown> = { updatedAt: new Date() };
+    for (const key of allowed) if (Object.prototype.hasOwnProperty.call(body, key)) update[key] = body[key];
 
     const updated = await UserProfile.findOneAndUpdate(
       { userId },
-      body,
+      { $set: update },
       { new: true, upsert: true }
     );
 

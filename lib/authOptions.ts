@@ -4,10 +4,21 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { connectDB } from "@/lib/db";
 import User from "@/app/models/User";
 import { comparePassword } from "@/lib/auth";
+import { authorizeTeachingAccount } from "@/lib/teachingAuth";
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   providers: [
+    CredentialsProvider({
+      id: "classroom",
+      name: "Classroom codes",
+      credentials: {
+        classCode: { label: "Class code", type: "text" },
+        accountCode: { label: "Student or teacher code", type: "text" },
+        secret: { label: "Private access secret", type: "password" },
+      },
+      authorize: async (credentials) => authorizeTeachingAccount(credentials),
+    }),
     CredentialsProvider({
       name: "Credentials",
       credentials: {
@@ -25,7 +36,6 @@ export const authOptions: NextAuthOptions = {
           
           // Normalize email to lowercase
           const normalizedEmail = credentials.email.trim().toLowerCase();
-          console.log("[Auth] Looking for user:", normalizedEmail);
           
           const user = (await User.findOne({ email: normalizedEmail })) as any;
           if (!user) {
@@ -39,7 +49,6 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
 
-          console.log("[Auth] Login success:", user.email, "role:", user.role);
 
           return {
             id: user._id.toString(),
@@ -69,6 +78,9 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.dbId = user.id;
         token.role = (user as any).role;
+        token.teachingAccountId = (user as any).teachingAccountId;
+        token.classId = (user as any).classId;
+        token.teachingRole = (user as any).teachingRole;
       }
       if (token.email && !token.dbId) {
         try {
@@ -88,6 +100,9 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         (session.user as any).id = token.dbId || token.id || token.sub;
         (session.user as any).role = token.role;
+        (session.user as any).teachingAccountId = token.teachingAccountId;
+        (session.user as any).classId = token.classId;
+        (session.user as any).teachingRole = token.teachingRole;
       }
       return session;
     },

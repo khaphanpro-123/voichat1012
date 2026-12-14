@@ -46,6 +46,51 @@ describe("teaching-only scheduler API", () => {
     expect(db).toHaveBeenCalledWith("classroom_preview");
   });
 
+  it("reads owner-scoped committed teaching progress without issuing decisions or leaking raw records", async () => {
+    const now = new Date("2026-12-14T10:00:00Z");
+    const vocabularyFind = jest.fn(() => ({ sort: () => ({ limit: () => ({ toArray: async () => [
+      { _id: wordId, word: "book", teachingAlgorithm: "sm2", timesReviewed: 1,
+        lastReviewedAt: now, nextReviewDate: now, userId: owner, secret: "synthetic-private-field" },
+    ] }) }) }));
+    const aggregate = jest.fn(() => ({ toArray: async () => [{ vocabularyCount: 1, reviewCounterTotal: 1, dueCount: 0 }] }));
+    const receiptFind = jest.fn(() => ({ sort: () => ({ limit: () => ({ toArray: async () => [
+      { _id: "111111111111111111111111", answeredAt: now, algorithm: "dart", taskFormat: 1,
+        selectedContent: { senseText: "sách", contextText: "private synthetic context" }, response: { quality: 4 },
+        userId: owner, prediction: 0.5 },
+    ] }) }) }));
+    const collection = jest.fn((name: string) => name === "vocabulary"
+      ? { find: vocabularyFind, aggregate } : { find: receiptFind });
+    db.mockReturnValueOnce({ collection } as any);
+    const response = await GET(new NextRequest("https://example.test/api/teaching-review?view=progress&userId=victim"));
+    const result = await response.json();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(aggregate.mock.calls[0][0][0]).toEqual({ $match: { userId: owner } });
+    expect(vocabularyFind.mock.calls[0][0].userId).toBe(owner);
+    expect(receiptFind.mock.calls[0][0]).toEqual({ userId: owner, status: "answered" });
+    expect(collection.mock.calls.map(call => call[0])).toEqual(["vocabulary", "vocabulary", "teaching_exposures"]);
+    expect(result.progress).toEqual({ vocabularyCount: 1, reviewCounterTotal: 1, dueCount: 0 });
+    expect(result.recentWords[0]).not.toHaveProperty("secret");
+    expect(result.receipts[0]).not.toHaveProperty("prediction");
+    expect(JSON.stringify(result)).not.toContain("private synthetic context");
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it("does not present a database failure as empty teaching progress", async () => {
+    client.mockRejectedValueOnce(new Error("synthetic database failure"));
+    const response = await GET(new NextRequest("https://example.test/api/teaching-review?view=progress"));
+    expect(response.status).toBe(500);
+    expect((await response.json()).success).toBe(false);
+  });
+
+  it("denies guests and revoked accounts access to teaching progress", async () => {
+    session.mockResolvedValueOnce(null);
+    expect((await GET(new NextRequest("https://example.test/api/teaching-review?view=progress"))).status).toBe(401);
+    (hasActivePreviewAccount as jest.Mock).mockResolvedValueOnce(false);
+    expect((await GET(new NextRequest("https://example.test/api/teaching-review?view=progress"))).status).toBe(401);
+    expect(client).not.toHaveBeenCalled();
+  });
+
   it("rejects guests before database access", async () => {
     session.mockResolvedValue(null);
     expect((await GET(new NextRequest("https://example.test/api/teaching-review"))).status).toBe(401);

@@ -4,6 +4,27 @@ import { isPaidAiApi, isPaidAiDisabled } from "@/lib/paidAiPolicy"
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const isClassroom = pathname === "/classroom" || pathname.startsWith("/classroom/") ||
+    pathname === "/api/classroom" || pathname.startsWith("/api/classroom/")
+  if (process.env.VERCEL_ENV === "preview" && process.env.CLASSROOM_PILOT_ENABLED === "true" &&
+      process.env.CLASSROOM_SYNTHETIC_PREVIEW !== "true" && process.env.CLASSROOM_REAL_PREVIEW !== "true") {
+    return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+  if (process.env.VERCEL_ENV === "preview" && process.env.CLASSROOM_SYNTHETIC_PREVIEW === "true") {
+    if (pathname === "/" && request.method === "GET") return NextResponse.redirect(new URL("/classroom/demo", request.url))
+    if ((request.method === "GET" || request.method === "HEAD") && pathname === "/classroom/demo") return NextResponse.next()
+    return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+  if (process.env.VERCEL_ENV === "preview" && process.env.CLASSROOM_REAL_PREVIEW === "true") {
+    if (pathname === "/" && request.method === "GET") return NextResponse.redirect(new URL("/classroom/login", request.url))
+    const classroomAuthPath = ["/api/auth/session", "/api/auth/csrf", "/api/auth/providers",
+      "/api/auth/signout", "/api/auth/error", "/api/auth/signin/classroom",
+      "/api/auth/callback/classroom"].includes(pathname)
+    if (!isClassroom && !classroomAuthPath) return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+  if (isClassroom && process.env.CLASSROOM_PILOT_ENABLED !== "true") {
+    return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
   const isAdminResearchApi = pathname === "/api/admin/research" || pathname.startsWith("/api/admin/research/")
 
   // Research and experimental scheduler endpoints are not part of the public
@@ -35,8 +56,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json({ success: false, message: "This API is unavailable in no-paid teaching mode" }, { status: 503 })
   }
 
+  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+  if (token?.teachingAccountId) {
+    const sessionEndpoint = ["/api/auth/session", "/api/auth/csrf", "/api/auth/providers",
+      "/api/auth/signout", "/api/auth/error", "/api/auth/signin/classroom",
+      "/api/auth/callback/classroom"].includes(pathname)
+    if (!sessionEndpoint && !isClassroom) return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+
   if (isAdminResearchApi) {
-    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
     if (!token) return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 })
     if (token.role !== "admin") return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 })
     return NextResponse.next()
@@ -49,11 +77,6 @@ export async function middleware(request: NextRequest) {
   }
 
   // Get NextAuth token
-  const token = await getToken({ 
-    req: request, 
-    secret: process.env.NEXTAUTH_SECRET 
-  })
-
   const protectedRoutes = ["/dashboard-new", "/dashboard", "/assessment", "/profile", "/admin"]
   const isProtectedRoute = protectedRoutes.some((route) =>
     pathname.startsWith(route)
@@ -92,6 +115,9 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/",
+    "/classroom/:path*",
     "/api/:path*",
     "/api/research/:path*",
     "/api/dart/:path*",

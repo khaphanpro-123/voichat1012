@@ -1,0 +1,38 @@
+// Read-only Preview of the classroom UI. No database, API, cookies or AI calls.
+const sampleQuestions = [
+  { prompt: "Choose the word for 'thư viện'", options: ["library", "garden", "station", "market"] },
+  { prompt: "Complete: I ___ English every day.", options: ["study", "studies", "studying", "studied"] },
+];
+
+export default function ClassroomDemoPage() {
+  return <main className="classroom-shell"><div className="classroom-container classroom-stack">
+    <header>
+      <p className="classroom-topline">VietTalk · Bản xem trước lớp học</p>
+      <h1 className="classroom-title">Lớp tiếng Anh</h1>
+      <p className="classroom-note">
+        DỮ LIỆU MÔ PHỎNG — chỉ để duyệt giao diện. Chưa có học sinh, bài làm, kết quả nghiên cứu hoặc kết nối database.
+      </p>
+    </header>
+    <div className="classroom-grid classroom-grid-teacher">
+      <section className="classroom-panel classroom-stack">
+        <div><h2>Góc nhìn giáo viên</h2><p className="classroom-subtitle">Lớp mẫu khối 7 · bài mẫu: Từ vựng trường học</p></div>
+        <div className="classroom-table-wrap"><table className="classroom-table"><caption className="sr-only">Điểm mô phỏng của mã học sinh giả</caption>
+          <thead><tr><th scope="col">Mã giả · MÔ PHỎNG</th><th scope="col">Điểm mô phỏng</th></tr></thead>
+          <tbody><tr><th scope="row">DEMO-01</th><td>2/2</td></tr><tr><th scope="row">DEMO-02</th><td>Chưa làm</td></tr></tbody>
+        </table></div><p className="classroom-empty">Trạng thái rỗng: khi chưa có bài học, giáo viên sẽ thấy hướng dẫn tạo bài đầu tiên.</p>
+      </section>
+      <section className="classroom-panel classroom-stack">
+        <div><h2>Góc nhìn học sinh · bài tập mẫu</h2><p className="classroom-subtitle">Chọn một đáp án cho mỗi câu trong bản thật.</p></div>
+        {sampleQuestions.map((question, index) => <div className="classroom-question classroom-stack" key={question.prompt}>
+          <h3 className="font-semibold">{index + 1}. {question.prompt}</h3>
+          {question.options.map((option) => <div className="classroom-choice classroom-demo-choice" key={option}>{option}</div>)}
+        </div>)}
+        <p className="classroom-empty">Bản xem trước này không nhận câu trả lời và không lưu dữ liệu.</p>
+      </section>
+      <section className="classroom-panel classroom-danger-panel classroom-stack"><h2>Đóng lớp và xóa dữ liệu</h2>
+        <p>Trong bản thật, giáo viên có thể tải file JSON tùy chọn và chủ động đóng lớp, xóa mã học sinh cùng bài làm.</p>
+        <p className="classroom-message classroom-message-error">Chỉ minh họa giao diện; bản này không có nút xóa hoặc dữ liệu thật.</p>
+      </section>
+    </div>
+  </div></main>;
+}

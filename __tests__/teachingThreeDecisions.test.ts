@@ -142,7 +142,7 @@ describe("teacher-configured Preview teaching decisions", () => {
     const session = { withTransaction: jest.fn(async (fn: () => Promise<void>) => fn()), endSession: jest.fn(async () => {}) };
     const client: any = { startSession: () => session };
     const result = await completeTeachingDecision(client, db, owner, String(wordId), String(receiptId), "dart", 4, true, config, now);
-    expect(result).toMatchObject({ success: true, retrievalType: 1 });
+    expect(result).toMatchObject({ success: true, receiptId: String(receiptId), retrievalType: 1 });
     expect(vocabularyUpdate.mock.calls[0][1].$set).toMatchObject({ timesReviewed: 2, lastTeachingRetrievalType: 1 });
     expect(receiptUpdate.mock.calls[0][1].$set.response).toEqual({ kind: "self_rating", quality: 4,
       audioPlayedReportedByClient: true, mediumReportedByClient: "text_audio" });
