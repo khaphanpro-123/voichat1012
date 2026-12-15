@@ -2,6 +2,8 @@
 
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRuntimePolicy } from "@/lib/useRuntimePolicy";
 import { useEffect, useState } from "react";
 import DashboardLayout from "@/components/DashboardLayout";
 import VocabularyQuiz from "@/components/VocabularyQuiz";
@@ -70,11 +72,13 @@ const WORD_TYPES = [
 export default function VocabularyPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const { paidAiDisabled } = useRuntimePolicy();
   const [vocabulary, setVocabulary] = useState<VocabularyWord[]>([]);
   const [structures, setStructures] = useState<VocabularyWord[]>([]);
   const [errors, setErrors] = useState<VocabularyWord[]>([]);
   const [topics, setTopics] = useState<any[]>([]); // New: topics from API
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("all");
   const [selectedSource, setSelectedSource] = useState("all"); // New: source filter
@@ -165,14 +169,13 @@ export default function VocabularyPage() {
   const loadVocabulary = async () => {
     if (!userId) return;
     setLoading(true);
+    setLoadError(false);
 
     try {
       // Load from vocabulary API (where documents-simple saves to)
       const res = await fetch(`/api/vocabulary?limit=1000`);
       const data = await res.json();
-      
-      console.log(" Loaded vocabulary:", data.length, "items");
-      console.log(" Sample items:", data.slice(0, 3)); // Debug: show first 3 items
+      if (!res.ok || !Array.isArray(data)) throw new Error("Unable to load vocabulary");
       
       if (Array.isArray(data)) {
         // Separate vocabulary, structures, and errors based on type or source
@@ -210,26 +213,16 @@ export default function VocabularyPage() {
       loadTopicsFromStorage();
       
     } catch (error) {
-      console.error("Load vocabulary error:", error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   };
 
   const loadTopicsFromStorage = () => {
-    try {
-      // Load topics from localStorage (saved from documents-simple uploads)
-      const savedTopics = localStorage.getItem('recent_topics');
-      if (savedTopics) {
-        const parsedTopics = JSON.parse(savedTopics);
-        if (Array.isArray(parsedTopics) && parsedTopics.length > 0) {
-          setTopics(parsedTopics);
-          console.log(" Loaded topics from storage:", parsedTopics.length, "topics");
-        }
-      }
-    } catch (error) {
-      console.error("Error loading topics from storage:", error);
-    }
+    // Legacy recent_topics is shared by every account on this browser. It has
+    // no verifiable owner, so never import it into an authenticated library.
+    setTopics([]);
   };
 
   useEffect(() => {
@@ -577,6 +570,10 @@ export default function VocabularyPage() {
   }
 
   // Quiz Mode UI
+  if (loadError) return <DashboardLayout><div className="vt-shell p-6"><section className="vt-card mx-auto max-w-2xl space-y-4 p-8">
+    <h1 className="text-2xl font-bold">Chưa tải được kho từ</h1><p role="alert">Không thể xác nhận số từ đã lưu. Kiểm tra kết nối rồi thử lại.</p>
+    <button type="button" onClick={() => void loadVocabulary()} className="vt-button vt-button-primary">Thử tải lại</button>
+  </section></div></DashboardLayout>;
   if (quizMode) {
     return (
       <DashboardLayout>
@@ -596,6 +593,7 @@ export default function VocabularyPage() {
               <Trophy className="w-20 h-20 text-yellow-500 mx-auto mb-4" />
               <h2 className="text-3xl font-bold mb-2">Hoàn thành!</h2>
               <p className="text-xl text-gray-600 mb-6">Bạn đạt <span className="font-bold text-teal-600">{quizScore}/{quizQuestions.length}</span> điểm</p>
+              <p className="mb-6 text-sm text-slate-600">Điểm luyện nhanh chỉ hiển thị trong phiên này, chưa được lưu vào lịch ôn hoặc bảng điểm lớp.</p>
               <div className="flex gap-4 justify-center">
                 <button onClick={exitQuiz} className="px-6 py-3 bg-gray-100 rounded-xl hover:bg-gray-200">Quay lại</button>
                 <button onClick={startQuiz} className="px-6 py-3 bg-teal-600 text-white rounded-xl hover:bg-teal-700">Chơi lại</button>
@@ -609,53 +607,72 @@ export default function VocabularyPage() {
 
   return (
     <DashboardLayout>
-      <div className="p-3 sm:p-4 md:p-6 max-w-6xl mx-auto">
+      <div className="vt-shell p-4 sm:p-6 md:p-8 max-w-6xl mx-auto">
         {/* Header */}
-        <div className="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">
+        <div className="flex flex-col gap-5 mb-6 rounded-3xl border border-blue-200 bg-gradient-to-br from-blue-950 via-blue-900 to-blue-700 p-6 sm:p-8 text-white">
           <div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-2 sm:gap-3">
-              <BookOpen className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 text-teal-600" />
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-blue-200">VietTalk · Không gian từ vựng</p>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight flex items-center gap-3">
+              <BookOpen aria-hidden="true" className="w-8 h-8 text-blue-200" />
               Kho từ vựng
             </h1>
-            <p className="text-gray-600 mt-1 text-sm sm:text-base">{vocabulary.length} từ vựng • {structures.length} cấu trúc</p>
+            <p className="mt-3 max-w-xl text-blue-100 leading-relaxed">Giữ từ trong ngữ cảnh. Chọn nhóm để xem lại, rồi luyện nhớ từng từ theo lịch ôn của bạn.</p>
+            <p className="mt-4 text-sm text-blue-100">{vocabulary.length} từ trong kho · {structures.length} cấu trúc đã lưu</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={loadVocabulary} className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 text-sm sm:text-base">
-              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" /> <span className="hidden xs:inline">Làm mới</span>
+            <Link href="/dashboard-new/teaching-review" className="vt-button bg-white text-blue-950 hover:bg-blue-50 gap-2"><Play size={18} aria-hidden="true" /> Ôn tất cả từ đến hạn</Link>
+            <button aria-label="Làm mới kho từ" onClick={loadVocabulary} className="vt-button border border-blue-300/50 bg-white/10 text-white hover:bg-white/20 gap-2">
+              <RefreshCw className="w-4 h-4" aria-hidden="true" /> Làm mới
             </button>
             <button 
               onClick={() => setShowAddForm(!showAddForm)} 
-              className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 text-sm sm:text-base"
+              className="vt-button border border-blue-300/50 bg-white/10 text-white hover:bg-white/20 gap-2"
             >
               <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
               Thêm từ
             </button>
-            <button onClick={() => router.push("/dashboard-new/documents-simple")} className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-teal-600 text-white rounded-xl hover:bg-teal-700 text-sm sm:text-base">
-              <Upload className="w-4 h-4 sm:w-5 sm:h-5" /> <span className="hidden xs:inline">Upload</span>
-            </button>
+            {!paidAiDisabled && <button onClick={() => router.push("/dashboard-new/documents-simple")} className="vt-button border border-blue-300/50 bg-white/10 text-white hover:bg-white/20 gap-2">
+              <Upload className="w-4 h-4" aria-hidden="true" /> Nhập tài liệu
+            </button>}
           </div>
         </div>
 
+        <section aria-labelledby="vocabulary-groups-heading" className="mb-6">
+          <div className="mb-3"><h2 id="vocabulary-groups-heading" className="text-lg font-bold text-slate-900">Chọn nhóm từ để bắt đầu</h2><p className="text-sm text-slate-600">Nhóm theo nguồn đã lưu trong kho; đây không phải bộ thẻ công khai hoặc một thư viện mới.</p></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {[
+              { source: "all", title: "Toàn bộ kho từ", description: "Xem, tìm kiếm và chọn từ cần luyện.", count: vocabulary.length },
+              { source: "manual", title: "Từ tự thêm", description: "Những từ bạn đã nhập cùng nghĩa và ví dụ.", count: vocabulary.filter(word => word.source === "manual").length },
+              { source: "document", title: "Từ tài liệu", description: "Từ đã lưu từ tài liệu trước đây.", count: vocabulary.filter(word => word.source === "document" || word.source?.startsWith("document_")).length },
+            ].map(group => <button type="button" key={group.source} aria-pressed={selectedSource === group.source && activeTab === "vocabulary"}
+              onClick={() => { setActiveTab("vocabulary"); setSelectedSource(group.source); setSelectedType("all"); setSearchTerm(""); }}
+              className={`vt-card p-5 text-left transition hover:border-blue-400 ${selectedSource === group.source && activeTab === "vocabulary" ? "border-blue-500 ring-1 ring-blue-500" : ""}`}>
+              <span className="text-xs font-bold uppercase tracking-wide text-blue-700">{group.count} từ đã lưu</span><h3 className="mt-2 text-lg font-bold text-slate-900">{group.title}</h3>
+              <p className="mt-1 text-sm text-slate-600">{group.description}</p><span className="mt-4 block text-sm font-semibold text-blue-700">Xem nhóm →</span>
+            </button>)}
+          </div>
+        </section>
+
         {/* Tabs */}
-        <div className="flex gap-1 sm:gap-2 mb-4 sm:mb-6 bg-gray-100 p-1 rounded-xl">
-          <button onClick={() => setActiveTab("vocabulary")}
+        <div className="flex gap-1 sm:gap-2 mb-4 sm:mb-6 bg-gray-100 p-1 rounded-xl" role="group" aria-label="Nội dung kho đã lưu">
+          <button aria-pressed={activeTab === "vocabulary"} onClick={() => setActiveTab("vocabulary")}
             className={`flex-1 flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-3 rounded-lg font-medium transition text-xs sm:text-base ${activeTab === "vocabulary" ? "bg-white text-teal-600 shadow" : "text-gray-600 hover:text-gray-900"}`}>
             <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="hidden xs:inline">Từ vựng</span>
+            <span>Từ vựng</span>
             <span className="text-xs bg-teal-100 text-teal-600 px-1.5 sm:px-2 py-0.5 rounded-full">{vocabulary.length}</span>
           </button>
-          <button onClick={() => setActiveTab("structures")}
+          <button aria-pressed={activeTab === "structures"} onClick={() => setActiveTab("structures")}
             className={`flex-1 flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-3 rounded-lg font-medium transition text-xs sm:text-base ${activeTab === "structures" ? "bg-white text-purple-600 shadow" : "text-gray-600 hover:text-gray-900"}`}>
             <Languages className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="hidden xs:inline">Cấu trúc</span>
+            <span>Cấu trúc</span>
             <span className="text-xs bg-purple-100 text-purple-600 px-1.5 sm:px-2 py-0.5 rounded-full">{structures.length}</span>
           </button>
-          <button onClick={() => setActiveTab("topics")}
+          <button aria-pressed={activeTab === "topics"} onClick={() => setActiveTab("topics")}
             className={`flex-1 flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 sm:py-3 rounded-lg font-medium transition text-xs sm:text-base ${activeTab === "topics" ? "bg-white text-blue-600 shadow" : "text-gray-600 hover:text-gray-900"}`}>
             <Network className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="hidden xs:inline">Chủ đề</span>
+            <span>Chủ đề</span>
             <span className="text-xs bg-blue-100 text-blue-600 px-1.5 sm:px-2 py-0.5 rounded-full">{topics.length}</span>
           </button>
         </div>
@@ -663,9 +680,9 @@ export default function VocabularyPage() {
         {/* Quiz Button - only for vocabulary tab */}
         {activeTab === "vocabulary" && vocabulary.length >= 4 && (
           <motion.button onClick={startQuiz} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-            className="w-full mb-4 sm:mb-6 p-3 sm:p-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-2xl shadow-lg flex items-center justify-center gap-2 sm:gap-3">
+            className="w-full mb-4 sm:mb-6 p-3 sm:p-4 bg-blue-800 hover:bg-blue-900 text-white rounded-2xl flex items-center justify-center gap-2 sm:gap-3">
             <Play className="w-5 h-5 sm:w-6 sm:h-6" />
-            <span className="text-base sm:text-lg font-bold">Bắt đầu Quiz</span>
+            <span className="text-base sm:text-lg font-bold">Luyện toàn bộ kho · không theo bộ lọc</span>
             <Zap className="w-5 h-5 sm:w-6 sm:h-6" />
           </motion.button>
         )}
@@ -741,6 +758,7 @@ export default function VocabularyPage() {
           <Search className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
           <input 
             type="text" 
+            aria-label="Tìm trong kho từ đã lưu"
             placeholder="Tìm kiếm..." 
             value={searchTerm} 
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -749,6 +767,7 @@ export default function VocabularyPage() {
           {searchTerm && (
             <button
               onClick={() => setSearchTerm("")}
+              aria-label="Xóa nội dung tìm kiếm"
               className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -1226,7 +1245,7 @@ export default function VocabularyPage() {
                 <Network className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-3 sm:mb-4 text-gray-300" />
                 <p className="text-sm sm:text-base">Chưa có chủ đề nào</p>
                 <p className="text-xs sm:text-sm text-gray-400 mt-2">
-                  Chủ đề sẽ được tạo tự động khi bạn upload tài liệu
+                  Chủ đề cũ trên thiết bị chưa xác minh chủ sở hữu nên không hiển thị. Hãy dùng nhóm theo nguồn để xem từ đã lưu của tài khoản này.
                 </p>
               </div>
             ) : (
