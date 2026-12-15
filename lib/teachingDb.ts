@@ -1,4 +1,4 @@
-import mongoose, { type Connection } from "mongoose";
+import mongoose, { type Model } from "mongoose";
 import { TeachingClassSchema } from "@/app/models/TeachingClass";
 import { TeachingAccountSchema } from "@/app/models/TeachingAccount";
 import { TeachingLessonSchema } from "@/app/models/TeachingLesson";
@@ -10,10 +10,10 @@ const CLASSROOM_HOST = "classroomtest.3otlrtx.mongodb.net";
 export const CLASSROOM_DB = "classroom_preview";
 
 type TeachingModels = {
-  TeachingClass: ReturnType<Connection["model"]>;
-  TeachingAccount: ReturnType<Connection["model"]>;
-  TeachingLesson: ReturnType<Connection["model"]>;
-  TeachingAttempt: ReturnType<Connection["model"]>;
+  TeachingClass: Model<any>;
+  TeachingAccount: Model<any>;
+  TeachingLesson: Model<any>;
+  TeachingAttempt: Model<any>;
 };
 
 let cached: Promise<TeachingModels> | null = null;
@@ -46,7 +46,7 @@ export async function getTeachingModels(): Promise<TeachingModels> {
       serverSelectionTimeoutMS: 5000,
       bufferCommands: false,
     });
-    cached = connection.asPromise().then((ready) => ({
+    const modelPromise: Promise<TeachingModels> = connection.asPromise().then((ready) => ({
       TeachingClass: ready.model("TeachingClass", TeachingClassSchema),
       TeachingAccount: ready.model("TeachingAccount", TeachingAccountSchema),
       TeachingLesson: ready.model("TeachingLesson", TeachingLessonSchema),
@@ -56,6 +56,8 @@ export async function getTeachingModels(): Promise<TeachingModels> {
       await connection.close().catch(() => undefined);
       throw new Error("Classroom database unavailable");
     });
+    cached = modelPromise;
+    return modelPromise;
   }
   return cached;
 }

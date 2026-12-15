@@ -5,12 +5,12 @@ import { getTeachingModels } from "@/lib/teachingDb";
 const denied = (status: number) => NextResponse.json({ error: status === 401 ? "Unauthorized" : "Forbidden" }, { status });
 
 // Optional teacher download. The app never uploads student records to Drive.
-export async function GET(request?: NextRequest) {
+export async function GET(request: NextRequest) {
   const access = await getTeachingDataTeacher();
   if (!access) return denied(401);
   const { TeachingAccount, TeachingLesson, TeachingAttempt } = await getTeachingModels();
   const classroom = access.classroom;
-  if (request?.nextUrl.searchParams.get("status") === "1") {
+  if (request.nextUrl.searchParams.get("status") === "1") {
     return NextResponse.json({ classClosed: !classroom.active, deletionAudit: classroom.deletionAudit ?? null },
       { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   }
