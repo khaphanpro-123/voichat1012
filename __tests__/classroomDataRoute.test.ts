@@ -19,6 +19,7 @@ const teachingAttempt = { find: jest.fn(), deleteMany: jest.fn(), countDocuments
 const request = (body: unknown) => new NextRequest("https://example.test/api/classroom/data", {
   method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
+const getRequest = () => new NextRequest("https://example.test/api/classroom/data");
 
 describe("teacher-controlled classroom backup and deletion (synthetic only)", () => {
   beforeEach(() => {
@@ -43,13 +44,13 @@ describe("teacher-controlled classroom backup and deletion (synthetic only)", ()
 
   it("denies backup and deletion when no verified teacher identity exists", async () => {
     access.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await GET(getRequest())).status).toBe(401);
     expect((await DELETE(request({ confirm: "DELETE CLASS-TEST", acknowledgeIrreversible: true }))).status).toBe(401);
     expect(models).not.toHaveBeenCalled();
   });
 
   it("downloads a scoped JSON backup without hashes or automatic Drive transfer", async () => {
-    const response = await GET();
+    const response = await GET(getRequest());
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("attachment;");
     expect(response.headers.get("cache-control")).toContain("no-store");
@@ -116,7 +117,7 @@ describe("teacher-controlled classroom backup and deletion (synthetic only)", ()
       status: "verification_failed", attemptsDeleted: 1, studentAccountsDeleted: 1 };
     access.mockResolvedValue({ classId, accountId: "abcdefabcdefabcdefabcdef",
       classroom: { classCode: "CLASS-TEST", grade: 7, active: false, deletionAudit: audit } });
-    const status = await GET();
+    const status = await GET(getRequest());
     expect(status.status).toBe(200);
     expect((await status.json()).deletionAudit.status).toBe("verification_failed");
     teachingAttempt.deleteMany.mockReturnValue({ session: jest.fn(async () => ({ deletedCount: 0 })) });
