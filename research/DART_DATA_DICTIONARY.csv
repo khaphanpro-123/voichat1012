@@ -21,6 +21,6 @@ research,answeredAt,datetime,UTC ISO timestamp,research response,no,indirect,app
 research,outcomeCorrect,boolean,true or false,predefined scoring rubric,no,indirect,approved plan pending,next event outcome only
 research,missingnessReason,string,predefined enum,research follow-up,no,indirect,approved plan pending,not silently coded incorrect
 research,rawAnswer,prohibited,never export,learner response,no,direct or sensitive,not collected in analysis export,reject field
-research,participantCode,prohibited,never export,school identity map,no,identifying,school controlled only,reject field
-research,email,prohibited,never export,identity system,no,identifying,school controlled only,reject field
+research,participantCode,prohibited,never export,possible institution-controlled linkage only,no,identifying,restricted custodian if ever authorized,reject field
+research,email,prohibited,never export,identity system,no,identifying,restricted custodian if ever authorized,reject field
 research,audio,prohibited,never export,learner response,no,sensitive,not collected in analysis export,reject field
