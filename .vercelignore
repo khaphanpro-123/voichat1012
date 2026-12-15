@@ -2,6 +2,8 @@
 .next/
 .next.stale-build-v4/
 error.log
+.env*
+uploads/
 node_modules/
 .git/
 *.md
