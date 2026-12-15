@@ -3,6 +3,11 @@ teaching,classId,opaque id,server assigned,classroom server,yes,indirect,teacher
 teaching,studentCode,string,school issued code,teacher provisioning,yes,identifying within school,teacher controlled deletion,never research export
 teaching,teachingExposureId,opaque id,server assigned,teaching receipt,yes,pseudonymous,teacher controlled deletion,never relabel as research
 teaching,score,number,local lesson rubric,teaching response,no,indirect,teacher controlled deletion,not study evidence
+research_registry,eligibilityAgeBand,string,15-17 or 18 from verified eligibility process,proposed institution-designated registry,yes,indirect,approved plan pending,not inferred from teaching grade
+research_registry,minorGuardianPermissionStatus,string,pending or verified or withdrawn for ages 15-17,proposed institution-designated registry,conditional,sensitive,approved plan pending,required for ages 15-17 when institutional pathway applies; never browser assertion
+research_registry,minorLearnerAssentStatus,string,pending or verified or withdrawn for ages 15-17,proposed institution-designated registry,conditional,sensitive,approved plan pending,required for ages 15-17 when institutional pathway applies; never browser assertion
+research_registry,adultInformedConsentStatus,string,pending or verified or withdrawn for age 18,proposed institution-designated registry,conditional,sensitive,approved plan pending,required for age 18 under institutional pathway; never browser assertion
+research_registry,authorizationVersion,string,approved information or form version,proposed institution-designated registry,yes,indirect,approved plan pending,verified against institutional approval; no signed document in analysis export
 research,participantId,opaque id,24 hex internal id,approved server registry,yes,pseudonymous,approved plan pending,never browser supplied as proof of consent
 research,cohortId,opaque id,24 hex internal id,approved server registry,yes,indirect,approved plan pending,server verified
 research,eventId,opaque id,unique receipt id,research server,yes,pseudonymous,approved plan pending,unique within study
