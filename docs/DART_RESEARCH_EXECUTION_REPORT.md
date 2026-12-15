@@ -11,6 +11,16 @@ This report distinguishes **repository evidence** (a file or test exists) from
 actually completed). A repository file alone never proves that an IRB approval,
 database migration, backup, preregistration, pilot, or data collection occurred.
 
+## 2026-12-16 — DART v1 adult-cohort scope and manuscript synchronization
+
+- **Decision:** the current DART v1 proposal targets adult English learners aged 18 or older. Grades 6–9 use remains teaching-only; those records are not research data and are not to be relabelled retrospectively. DART v1 evaluates whether previous completed retrieval format improves next-recall prediction over matched HLR. Policy evaluation, WHAT/HOW optimization, and CARTS remain future, separately authorized work.
+- **Documents:** updated `research/DART_V1_RESEARCH_DESIGN_PACK.md`, `research/DART_DATA_PROCESSING_PLAN.md`, `research/DART_DATA_DICTIONARY.csv`, `research/OSF_DART_PROJECT_SETUP.md`, and `research/DART_MANUSCRIPT_DELTA_LOG.md` at commit `fe70ff809111426dd4d1570e53dab9cf95dacaa9`. The current Word submission draft was updated in place at `deliverables/DART_JETDE_CONCEPTUAL_MANUSCRIPT_SUBMISSION_DRAFT.docx`, SHA-256 `4a55efbf7e9950a4994eb8ca73d9e2d7e24b1571cbc4c8a6db1502f0ca54f102`.
+- **Verification:** `git diff --check` returned exit 0 for the five research documents. The Word ZIP reported `testzip=None`; XML and `python-docx` parsing succeeded. Word COM exported a 17-page A4 PDF; the reviewer checked the 17-page contact sheet and pages 7 and 15 at full size without observing clipping, overlap, or unexpected blank pages. The dedicated skill validator did not pass because of a Windows character-encoding failure and two pre-existing-looking `settings.xml` schema diagnostics; this is a recorded limitation, not a clean validator claim.
+- **Independent review:** the AI reviewer reported PASS for internal draft handoff with no open P0/P1 in the five documents and Word draft. This is simulated AI review, not approval by a supervisor, statistician, ethics body, or venue.
+- **Drive backup:** the existing Word file ID `1S_N_SBwLs0l2he59_CQEwOjKtPJJp9BJ` was updated in place. The five research documents were uploaded once to the existing `02_DART_WALAILAK_2027` folder; metadata read-back showed `shared=false`. The folder is a documents-only backup, not a study-data repository or preregistration.
+- **OSF:** `SOURCES.md` records that new OSF projects/components have been unavailable since 2026-11-16. No DART OSF project, registration, DOI, embargo, or deposit is claimed. A replacement registry/repository requires a later investigator decision and policy review.
+- **Operational boundary:** no participant recruitment, adult session, pupil research reuse, live research route, real dataset, result, ethics approval, or preregistration occurred in this update. Next blocker: institutional determination and adult recruitment/consent protocol, followed by an isolated authorization and collection path before any real-data testing.
+
 ## Baseline audit
 
 | Area | Repository evidence | Operational status | Next verification |
