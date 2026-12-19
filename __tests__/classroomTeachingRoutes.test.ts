@@ -19,6 +19,10 @@ const req = (path: string, body: unknown) => new NextRequest(`https://example.te
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
 const lesson = { _id: id, classId: id, title: "Vocabulary", questions: [{ prompt: "Word?", options: ["A", "B", "C", "D"], correctIndex: 2 }] };
+const bilingual = { ...lesson, lessonKind: "bilingual-vocabulary", instructionLanguage: "en", questions: [
+  { prompt: "Choose the meaning of book.", targetWord: "book", options: ["sách", "mèo", "đỏ", "hai"], correctIndex: 0,
+    instructionVi: "Chọn một nghĩa.", instructionEn: "Choose one meaning.", feedbackVi: "Book là sách.", feedbackEn: "A book has pages." },
+] };
 
 describe("teaching-only classroom route isolation", () => {
   beforeEach(() => {
@@ -46,6 +50,56 @@ describe("teaching-only classroom route isolation", () => {
     const data = await response.json();
     expect(data.lessons[0].questions[0].correctIndex).toBeUndefined();
     expect(lessonModel.find).toHaveBeenCalledWith({ classId: id, active: true });
+  });
+
+  it("serves only the teacher-selected instruction, withholding all feedback before completion", async () => {
+    lessonModel.find.mockReturnValue({ sort: () => ({ limit: () => ({ lean: async () => [bilingual] }) }) });
+    const data = await (await getLessons()).json();
+    expect(data.lessons[0].instructionLanguage).toBe("en");
+    expect(data.lessons[0].questions[0]).toEqual({ prompt: bilingual.questions[0].prompt,
+      targetWord: "book", options: bilingual.questions[0].options, instruction: "Choose one meaning." });
+    expect(JSON.stringify(data)).not.toContain("Chọn một nghĩa");
+    expect(JSON.stringify(data)).not.toContain("feedback");
+    expect(attemptModel.find).toHaveBeenCalledWith({ classId: id, accountId: other }, { lessonId: 1 });
+  });
+
+  it("reveals only selected-language feedback after this pupil completed this lesson", async () => {
+    lessonModel.find.mockReturnValue({ sort: () => ({ limit: () => ({ lean: async () => [{ ...bilingual, instructionLanguage: "vi" }] }) }) });
+    attemptModel.find.mockReturnValue({ lean: async () => [{ lessonId: id }] });
+    const data = await (await getLessons()).json();
+    expect(data.lessons[0].questions[0].feedback).toBe("Book là sách.");
+    expect(data.lessons[0].questions[0].instruction).toBe("Chọn một nghĩa.");
+    expect(JSON.stringify(data)).not.toContain("A book has pages");
+    expect(data.lessons[0].questions[0]).not.toHaveProperty("correctIndex");
+  });
+
+  it("does not reveal feedback for another incomplete lesson", async () => {
+    lessonModel.find.mockReturnValue({ sort: () => ({ limit: () => ({ lean: async () => [bilingual] }) }) });
+    attemptModel.find.mockReturnValue({ lean: async () => [{ lessonId: "another-lesson" }] });
+    expect((await (await getLessons()).json()).lessons[0].questions[0]).not.toHaveProperty("feedback");
+  });
+
+  it("lets the class teacher author both languages without client class scope overrides", async () => {
+    access.mockResolvedValue({ classId: id, accountId: other, role: "teacher" });
+    lessonModel.create.mockImplementation(async data => ({ ...data, _id: id }));
+    const result = await createLesson(req("/api/classroom/lessons", { ...bilingual, classId: "victim", createdBy: "victim" }));
+    expect(result.status).toBe(201);
+    expect(lessonModel.create).toHaveBeenCalledWith(expect.objectContaining({ classId: id, createdBy: other,
+      instructionLanguage: "en", lessonKind: "bilingual-vocabulary" }));
+    const returned = (await result.json()).lesson.questions[0];
+    expect(returned.instructionVi).toBe("Chọn một nghĩa.");
+    expect(returned.feedbackEn).toBe("A book has pages.");
+    expect(returned.correctIndex).toBe(0);
+  });
+
+  it.each(["missing-translation", "invalid-language", "invalid-target"])("rejects bilingual %s before writing", async failure => {
+    access.mockResolvedValue({ classId: id, accountId: other, role: "teacher" });
+    const body = JSON.parse(JSON.stringify(bilingual));
+    if (failure === "missing-translation") delete body.questions[0].feedbackVi;
+    if (failure === "invalid-language") body.instructionLanguage = "fr";
+    if (failure === "invalid-target") body.questions[0].targetWord = "<script>";
+    expect((await createLesson(req("/api/classroom/lessons", body))).status).toBe(400);
+    expect(lessonModel.create).not.toHaveBeenCalled();
   });
 
   it("forbids students from authoring lessons", async () => {

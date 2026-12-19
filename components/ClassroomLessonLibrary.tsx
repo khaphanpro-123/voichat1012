@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Lesson = { id: string; title: string; questions: { prompt: string; options: string[] }[] };
+type Lesson = { id: string; title: string; instructionLanguage?: "vi" | "en"; questions: { prompt: string; options: string[]; targetWord?: string; instruction?: string; feedback?: string }[] };
 type Props = {
   lessons: Lesson[];
   attempts: { lessonId: string; score: number; total: number }[];
@@ -40,12 +40,14 @@ export default function ClassroomLessonLibrary({ lessons, attempts, answers, onA
     <button type="button" className="classroom-button classroom-button-secondary classroom-back" disabled={submittingLessonId !== null} onClick={() => { returnTo.current = selected.id; setSelectedId(null); }}>← Danh sách bài học</button>
     <div><p className="classroom-topline">{selectedAttempt ? "Đã hoàn thành" : "Đang luyện tập"}</p>
       <h3 ref={heading} tabIndex={-1} className="classroom-lesson-title">{selected.title}</h3>
+      {selected.instructionLanguage && <p className="classroom-subtitle">{selected.instructionLanguage === "en" ? "English instructions · chosen by your teacher" : "Hướng dẫn tiếng Việt · giáo viên đã chọn"}</p>}
       <p className="classroom-subtitle">{selected.questions.length} câu hỏi · {previewOnly ? "Bản minh họa, không nộp bài" : "Mỗi bài được nộp một lần"}</p></div>
-    {selectedAttempt ? <div className="classroom-note"><strong>Đã lưu bài hoàn thành: {selectedAttempt.score}/{selectedAttempt.total}.</strong><p>Đây là điểm bài tập dạy học, không phải kết quả nghiên cứu.</p></div> : <>
+    {selectedAttempt ? <div className="classroom-note"><strong>Đã lưu bài hoàn thành: {selectedAttempt.score}/{selectedAttempt.total}.</strong><p>Đây là điểm bài tập dạy học, không phải kết quả nghiên cứu.</p>{selected.questions.map((question, index) => question.feedback && <p key={index} lang={selected.instructionLanguage}>{index + 1}. {question.feedback}</p>)}</div> : <>
       <div className="classroom-answer-progress"><span>Đã chọn {answered}/{selected.questions.length} câu</span><progress value={answered} max={selected.questions.length} aria-label="Số câu đã chọn đáp án" /></div>
       <p className="classroom-note">Đọc câu hỏi, chọn một đáp án rồi bấm “Câu tiếp”. Em có thể nhờ giáo viên đọc câu hỏi cùng em.</p>
       {selected.questions.slice(questionIndex, questionIndex + 1).map((question) => { const index = questionIndex; return <fieldset key={`${selected.id}-${index}`} className="classroom-question classroom-stack" disabled={submittingLessonId !== null}>
         <legend className="font-semibold">{index + 1}. {question.prompt}</legend>
+        {question.instruction && <p lang={selected.instructionLanguage} className="classroom-note">{question.instruction}</p>}
         {question.options.map((option, optionIndex) => <label key={optionIndex} className="classroom-choice">
           <input type="radio" name={`${selected.id}-${index}`} checked={answers[selected.id]?.[index] === optionIndex}
             onChange={() => onAnswer(selected.id, index, optionIndex)} /><span>{option}</span>

@@ -5,7 +5,8 @@ import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
 import ClassroomLessonLibrary from "@/components/ClassroomLessonLibrary";
 
-type Question = { prompt: string; options: string[]; correctIndex?: number };
+type Question = { prompt: string; options: string[]; correctIndex?: number; targetWord?: string;
+  instructionVi?: string; instructionEn?: string; feedbackVi?: string; feedbackEn?: string };
 type Lesson = { id: string; title: string; questions: Question[] };
 type Dashboard = { lessons: { id: string; title: string }[]; students?: { id: string; code: string }[]; attempts: { studentId?: string; lessonId: string; score: number; total: number }[] };
 
@@ -36,6 +37,8 @@ function ClassroomWorkspace({ session, status }: { session: any; status: string 
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
+  const [bilingualMode, setBilingualMode] = useState(false);
+  const [instructionLanguage, setInstructionLanguage] = useState<"vi" | "en">("vi");
 
   async function checkClosedStatus() {
     try {
@@ -90,7 +93,8 @@ function ClassroomWorkspace({ session, status }: { session: any; status: string 
     }
     setCreateBusy(true);
     try {
-      const res = await fetch("/api/classroom/lessons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions }) });
+      const res = await fetch("/api/classroom/lessons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, questions,
+        ...(bilingualMode ? { lessonKind: "bilingual-vocabulary", instructionLanguage } : {}) }) });
       if (!res.ok) { setMessage("Không thể tạo bài. Kiểm tra tên bài và mọi câu hỏi."); return; }
       setTitle(""); setQuestions([{ prompt: "", options: ["", "", "", ""] }]);
       setMessage("Đã tạo bài dạy học."); await refresh();
@@ -174,7 +178,10 @@ function ClassroomWorkspace({ session, status }: { session: any; status: string 
     {!loaded && <p role="status" className="classroom-message">Đang tải bài học và tiến độ…</p>}
     <div className={role === "teacher" ? "classroom-grid classroom-grid-teacher" : "classroom-grid"}>
     {role === "teacher" && <section id="classroom-create-panel" className="classroom-panel classroom-stack" aria-labelledby="create-heading"><div><h2 id="create-heading">Tạo bài trắc nghiệm</h2><p className="classroom-subtitle">Bài ngắn, chấm điểm tự động cho lớp này.</p></div><label className="classroom-field">Tên bài<input required className="classroom-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></label>
-      {questions.map((q, qi) => <fieldset key={qi} className="classroom-question classroom-stack"><legend className="font-semibold">Câu {qi + 1}</legend><label className="classroom-field">Nội dung câu hỏi<input required className="classroom-input" value={q.prompt} maxLength={300} onChange={(e) => setQuestions((old) => old.map((x, i) => i === qi ? { ...x, prompt: e.target.value } : x))} /></label>
+      <label className="classroom-check"><input type="checkbox" checked={bilingualMode} onChange={event => setBilingualMode(event.target.checked)} /> Bài từ vựng tiếng Anh có hướng dẫn song ngữ</label>
+      {bilingualMode && <><label className="classroom-field">Ngôn ngữ hướng dẫn cho cả lớp<select className="classroom-input" value={instructionLanguage} onChange={event => setInstructionLanguage(event.target.value as "vi" | "en")}><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select></label><p className="classroom-note">Giáo viên tự chọn cho bài này. Không phân nhóm ngẫu nhiên, không kích hoạt nghiên cứu. Điền cả hai bản để duyệt nội dung; học sinh chỉ nhận bản đã chọn. Phản hồi chỉ hiện sau khi nộp bài thành công.</p></>}
+      {questions.map((q, qi) => <fieldset key={qi} className="classroom-question classroom-stack"><legend className="font-semibold">Câu {qi + 1}</legend><label className="classroom-field">Nội dung câu hỏi{bilingualMode ? " chung bằng tiếng Anh" : ""}<input required className="classroom-input" value={q.prompt} maxLength={300} onChange={(e) => setQuestions((old) => old.map((x, i) => i === qi ? { ...x, prompt: e.target.value } : x))} /></label>
+        {bilingualMode && ([ ["targetWord", "Từ/cụm từ đích tiếng Anh", 80], ["instructionVi", "Hướng dẫn tiếng Việt", 300], ["instructionEn", "Hướng dẫn tiếng Anh", 300], ["feedbackVi", "Phản hồi tiếng Việt sau nộp", 300], ["feedbackEn", "Phản hồi tiếng Anh sau nộp", 300] ] as const).map(([key, label, maxLength]) => <label key={key} className="classroom-field">{label}<input required className="classroom-input" maxLength={maxLength} value={q[key] ?? ""} onChange={event => setQuestions(old => old.map((question, index) => index === qi ? { ...question, [key]: event.target.value } : question))} /></label>)}
         <p className="classroom-subtitle">Chọn đáp án đúng ở bên trái mỗi lựa chọn.</p>{q.options.map((option, oi) => <div key={oi} className="classroom-row"><label className="classroom-choice"><input type="radio" name={`correct-${qi}`} checked={q.correctIndex === oi} onChange={() => setQuestions((old) => old.map((x, i) => i === qi ? { ...x, correctIndex: oi } : x))} /><span>Đúng {oi + 1}</span></label><input required className="classroom-input flex-1" aria-label={`Lựa chọn ${oi + 1} của câu ${qi + 1}`} value={option} maxLength={160} placeholder={`Lựa chọn ${oi + 1}`} onChange={(e) => setQuestions((old) => old.map((x, i) => i === qi ? { ...x, options: x.options.map((v, j) => j === oi ? e.target.value : v) } : x))} /></div>)}
         {questions.length > 1 && <button type="button" className="classroom-button classroom-button-secondary" aria-label={`Xóa câu ${qi + 1}`} onClick={() => setQuestions((old) => old.filter((_, index) => index !== qi))}>Xóa câu {qi + 1}</button>}
       </fieldset>)}
