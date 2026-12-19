@@ -13,12 +13,12 @@ const DATABASE = "classroom_preview";
 function parseOptions(args) {
   if (args.length === 1 && args[0] === "--help") return { help: true };
   if (args.length !== 6 || args[0] !== "--grade" || args[2] !== "--students" || args[4] !== "--user") {
-    throw new Error("Use --grade 6|7|8|9 --students 1..39 --user <Atlas database user>");
+    throw new Error("Use --grade 1|2|3|4|6|7|8|9 --students 1..39 --user <Atlas database user>");
   }
   const grade = Number(args[1]);
   const students = Number(args[3]);
   const username = args[5];
-  if (![6, 7, 8, 9].includes(grade) || !Number.isInteger(students) || students < 1 || students > 39 ||
+  if (![1, 2, 3, 4, 6, 7, 8, 9].includes(grade) || !Number.isInteger(students) || students < 1 || students > 39 ||
       !/^[^\s:@/]{1,128}$/.test(username)) throw new Error("Invalid grade, student count or user");
   return { grade, students, username };
 }

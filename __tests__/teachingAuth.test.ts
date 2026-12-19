@@ -98,6 +98,20 @@ describe("teaching-only class code authentication (synthetic fixtures)", () => {
     expect(await auth.authorizeTeachingAccount(credentials)).toBeNull();
   });
 
+  it.each([1, 2, 3, 4])("supports grade %i only inside the pinned teaching class", async grade => {
+    classroom.grade = grade;
+    const result = await auth.authorizeTeachingAccount(credentials);
+    expect(result?.teachingRole).toBe("student");
+    expect((await auth.getActiveTeachingIdentity(result))?.grade).toBe(grade);
+    expect(await auth.getActiveTeachingIdentity({ ...result, classId: "another-class" })).toBeNull();
+  });
+
+  it.each([0, 5, 10, 1.5, "1"])("rejects unsupported grade %s at login and membership refresh", async grade => {
+    classroom.grade = grade;
+    expect(await auth.authorizeTeachingAccount(credentials)).toBeNull();
+    expect(await auth.getActiveTeachingIdentity({ classId, teachingAccountId: accountId })).toBeNull();
+  });
+
   it("caps repeated credential attempts within a process without writes", async () => {
     for (let i = 0; i < 10; i++) expect(await auth.authorizeTeachingAccount(credentials)).not.toBeNull();
     expect(await auth.authorizeTeachingAccount(credentials)).toBeNull();

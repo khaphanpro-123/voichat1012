@@ -2,11 +2,20 @@
 const { parseOptions, makeCredentials, provision, HOST, DATABASE } = require("@/scripts/provision-classroom.cjs");
 
 describe("one-time classroom provisioning", () => {
-  it("accepts only grades 6–9, under 40 students and non-secret CLI arguments", () => {
+  it("accepts only grades 1–4 or 6–9, under 40 students and non-secret CLI arguments", () => {
     expect(parseOptions(["--grade", "7", "--students", "39", "--user", "TEST_USER"])).toMatchObject({ grade: 7, students: 39 });
     expect(() => parseOptions(["--grade", "10", "--students", "3", "--user", "TEST_USER"])).toThrow();
     expect(() => parseOptions(["--grade", "7", "--students", "40", "--user", "TEST_USER"])).toThrow();
     expect(() => parseOptions(["--grade", "7", "--students", "3", "--user", "name:password"])).toThrow();
+  });
+
+  it.each([1, 2, 3, 4])("permits grade %i provisioning without relaxing student limits", grade => {
+    expect(parseOptions(["--grade", String(grade), "--students", "2", "--user", "TEST_USER"]).grade).toBe(grade);
+    expect(() => parseOptions(["--grade", String(grade), "--students", "40", "--user", "TEST_USER"])).toThrow();
+  });
+
+  it.each(["0", "5", "10", "1.5"])("refuses unsupported grade %s", grade => {
+    expect(() => parseOptions(["--grade", grade, "--students", "2", "--user", "TEST_USER"])).toThrow();
   });
 
   it("generates unique account codes and individual high-entropy secrets", () => {

@@ -17,12 +17,13 @@ export default function ClassroomLessonLibrary({ lessons, attempts, answers, onA
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [questionIndex, setQuestionIndex] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const catalogHeading = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<string | null>(null);
   const cardButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   useEffect(() => {
-    if (selectedId) heading.current?.focus();
+    if (selectedId) { setQuestionIndex(0); heading.current?.focus(); }
     else if (returnTo.current) {
       (cardButtons.current[returnTo.current] ?? catalogHeading.current)?.focus();
       returnTo.current = null;
@@ -42,15 +43,21 @@ export default function ClassroomLessonLibrary({ lessons, attempts, answers, onA
       <p className="classroom-subtitle">{selected.questions.length} câu hỏi · {previewOnly ? "Bản minh họa, không nộp bài" : "Mỗi bài được nộp một lần"}</p></div>
     {selectedAttempt ? <div className="classroom-note"><strong>Đã lưu bài hoàn thành: {selectedAttempt.score}/{selectedAttempt.total}.</strong><p>Đây là điểm bài tập dạy học, không phải kết quả nghiên cứu.</p></div> : <>
       <div className="classroom-answer-progress"><span>Đã chọn {answered}/{selected.questions.length} câu</span><progress value={answered} max={selected.questions.length} aria-label="Số câu đã chọn đáp án" /></div>
-      {selected.questions.map((question, index) => <fieldset key={index} className="classroom-question classroom-stack" disabled={submittingLessonId !== null}>
+      <p className="classroom-note">Đọc câu hỏi, chọn một đáp án rồi bấm “Câu tiếp”. Em có thể nhờ giáo viên đọc câu hỏi cùng em.</p>
+      {selected.questions.slice(questionIndex, questionIndex + 1).map((question) => { const index = questionIndex; return <fieldset key={`${selected.id}-${index}`} className="classroom-question classroom-stack" disabled={submittingLessonId !== null}>
         <legend className="font-semibold">{index + 1}. {question.prompt}</legend>
         {question.options.map((option, optionIndex) => <label key={optionIndex} className="classroom-choice">
           <input type="radio" name={`${selected.id}-${index}`} checked={answers[selected.id]?.[index] === optionIndex}
             onChange={() => onAnswer(selected.id, index, optionIndex)} /><span>{option}</span>
         </label>)}
-      </fieldset>)}
+      </fieldset>; })}
+      <div className="classroom-row" aria-label="Chuyển câu hỏi">
+        <button type="button" className="classroom-button classroom-button-secondary" disabled={questionIndex === 0 || submittingLessonId !== null} onClick={() => setQuestionIndex(index => index - 1)}>← Câu trước</button>
+        <span role="status">Câu {questionIndex + 1}/{selected.questions.length}</span>
+        <button type="button" className="classroom-button classroom-button-primary" disabled={questionIndex >= selected.questions.length - 1 || !Number.isInteger(answers[selected.id]?.[questionIndex]) || submittingLessonId !== null} onClick={() => setQuestionIndex(index => index + 1)}>Câu tiếp →</button>
+      </div>
       <p className="classroom-subtitle">{previewOnly ? "Bản minh họa: lựa chọn chỉ ở trong bộ nhớ trang này. Không có nộp bài, chấm điểm hoặc lưu dữ liệu." : "Đối chiếu các lựa chọn trước khi nộp. Kết quả chỉ được xác nhận sau khi máy chủ lưu thành công."}</p>
-      {!previewOnly && <button type="button" disabled={submittingLessonId !== null || answered !== selected.questions.length} className="classroom-button classroom-button-primary" onClick={() => onSubmit(selected)}>{submittingLessonId === selected.id ? "Đang xác nhận bài nộp…" : "Nộp bài và xem kết quả"}</button>}
+      {!previewOnly && questionIndex === selected.questions.length - 1 && <button type="button" disabled={submittingLessonId !== null || answered !== selected.questions.length} className="classroom-button classroom-button-primary" onClick={() => onSubmit(selected)}>{submittingLessonId === selected.id ? "Đang xác nhận bài nộp…" : "Nộp bài và xem kết quả"}</button>}
     </>}
   </article>;
 

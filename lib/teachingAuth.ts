@@ -39,7 +39,7 @@ export async function authorizeTeachingAccount(credentials: Record<string, unkno
   try {
     const { TeachingClass, TeachingAccount } = await getTeachingModels();
     const classroom = await TeachingClass.findOne({ _id: classId, classCode: code }).lean();
-    if (!classroom || ![6, 7, 8, 9].includes((classroom as any).grade) ||
+    if (!classroom || ![1, 2, 3, 4, 6, 7, 8, 9].includes((classroom as any).grade) ||
         (classroom as any).maxStudents < 1 || (classroom as any).maxStudents > 39) return null;
     const account = await TeachingAccount.findOne({ classId, accountCode: alias, active: true }).select("+secretHash").lean();
     if (!account || !["student", "teacher"].includes((account as any).role) ||
@@ -63,7 +63,7 @@ export async function getActiveTeachingIdentity(user: any) {
       typeof user?.teachingAccountId !== "string" || !objectId.test(user.teachingAccountId)) return null;
   const { TeachingClass, TeachingAccount } = await getTeachingModels();
   const classroom = await TeachingClass.findOne({ _id: classId, active: true }).lean();
-  if (!classroom || ![6, 7, 8, 9].includes((classroom as any).grade)) return null;
+  if (!classroom || ![1, 2, 3, 4, 6, 7, 8, 9].includes((classroom as any).grade)) return null;
   const account = await TeachingAccount.findOne({ _id: user.teachingAccountId, classId, active: true }).lean();
   if (!account || !["student", "teacher"].includes((account as any).role)) return null;
   return { accountId: String((account as any)._id), classId,

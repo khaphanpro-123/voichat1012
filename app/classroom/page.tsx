@@ -11,6 +11,14 @@ type Dashboard = { lessons: { id: string; title: string }[]; students?: { id: st
 
 export default function ClassroomPage() {
   const { data: session, status } = useSession();
+  // A pupil switch on a shared device must replace the whole local workspace,
+  // including draft answers and any in-flight request's state setters.
+  const identity = session?.user as any;
+  const scope = `${identity?.classId ?? "guest"}:${identity?.teachingAccountId ?? "guest"}`;
+  return <ClassroomWorkspace key={scope} session={session} status={status} />;
+}
+
+function ClassroomWorkspace({ session, status }: { session: any; status: string }) {
   const user = session?.user as any;
   const role = user?.teachingRole as "student" | "teacher" | undefined;
   const [lessons, setLessons] = useState<Lesson[]>([]);

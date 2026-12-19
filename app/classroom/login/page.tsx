@@ -6,7 +6,7 @@ export default function ClassroomLoginPage() {
       <header>
         <p className="classroom-topline">VietTalk · Lớp học</p>
         <h1 className="classroom-title">Vào lớp tiếng Anh</h1>
-        <p className="classroom-lead">Dùng mã lớp, mã tài khoản và khóa riêng giáo viên đã cấp.</p>
+        <p className="classroom-lead">Dùng phiếu đăng nhập giáo viên đã cấp. Các em nhỏ có thể nhờ giáo viên hoặc người lớn phụ trách giúp nhập mã và khóa riêng.</p>
       </header>
       <section className="classroom-panel" aria-labelledby="login-heading">
         <h2 id="login-heading">Đăng nhập</h2>
@@ -14,7 +14,7 @@ export default function ClassroomLoginPage() {
         <ol className="classroom-steps" aria-label="Các bước vào lớp">
           <li>Nhập mã lớp giáo viên đã gửi.</li>
           <li>Nhập mã tài khoản và khóa riêng của bạn.</li>
-          <li>Chọn “Vào lớp” để xem bài được giao.</li>
+          <li>Chọn “Vào lớp”, mở một bài rồi chạm vào đáp án em chọn.</li>
         </ol>
         <hr className="classroom-divider" />
         <ClassroomLoginForm />
