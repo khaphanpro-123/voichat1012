@@ -29,6 +29,7 @@ export default function MaterialReviewPage() {
   }
   return <main style={{ maxWidth: 1000, margin: "auto", padding: 32 }}>
     <h1>Giáo viên duyệt học liệu</h1><p>Duyệt từng mục từ và toàn bộ câu hỏi–đáp án cho đúng nhóm tuổi. Thay đổi nội dung gốc làm mất hiệu lực phê duyệt cũ.</p>
+    <p><a href="/teaching/assessment-review">Duyệt nguyên bộ pretest / posttest / kiểm tra trì hoãn →</a></p>
     <label>Nhóm tuổi <select value={ageGroup} onChange={e => { setAge(e.target.value); setRows([]); setSelected(null); }}>
       {["g7_9", "g11_12", "g15_16", "g18_19"].map(g => <option key={g}>{g}</option>)}</select></label> <button onClick={load}>Tải học liệu</button>
     <p role="status">{message}</p>

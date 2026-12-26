@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
+import { verifyRequest } from "@/lib/participantAuth";
+import { getResearchModels } from "@/lib/researchDbModels";
+import { getAgeAssessment, publicAssessmentForm, hashAssessmentForm, scoreAssessment, type AssessmentAgeGroup, type AssessmentStage } from "@/lib/ageAssessments";
+import { assessmentModels } from "@/lib/assessmentStore";
+import { assessmentWindow } from "@/lib/assessmentPolicy";
+import { requireAssessmentCurriculum } from "@/lib/assessmentCurriculum";
+export const dynamic = "force-dynamic";
+export async function POST(req: NextRequest) {
+  if (process.env.DART_RESEARCH_ENABLED !== "true") return NextResponse.json({ message: "Not found" }, { status: 404 });
+  const participantCode = verifyRequest(req.headers.get("authorization"));
+  if (!participantCode) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  try {
+    const b = await req.json();
+    if (!["issue", "display", "submit"].includes(b.action)) throw new Error("Unknown action");
+    const { Participant } = await getResearchModels();
+    const { Approval, Plan, Receipt } = await assessmentModels();
+    const session = await Receipt.db.startSession();
+    try { return await session.withTransaction(async () => {
+    const person = await Participant.findOne({ participantCode }).session(session).lean() as any;
+    if (!person || person.dropoutAt || !person.ageGroup) return NextResponse.json({ message: "Participant unavailable" }, { status: 403 });
+    const activePerson = await Participant.updateOne({ participantCode, dropoutAt: { $exists: false } }, { $inc: { assessmentUseChecks: 1 } }, { session });
+    if (!activePerson.matchedCount) return NextResponse.json({ message: "Participant unavailable" }, { status: 403 });
+    const plan = await Plan.findOne({ participantCode }).session(session).lean() as any;
+    if (!plan || plan.ageGroup !== person.ageGroup) throw new Error("Approved assessment schedule required");
+    const now = new Date();
+    const version = getAgeAssessment(person.ageGroup as AssessmentAgeGroup, "A").version;
+    const prior = await Receipt.find({ participantCode, ageGroup: person.ageGroup, condition: person.condition,
+      formVersion: version, submittedAt: { $exists: true } }).session(session).lean();
+    let receipt: any = null;
+    let stage: AssessmentStage;
+    if (b.action === "issue") {
+      if (!["A", "B", "C"].includes(b.stage)) throw new Error("Invalid stage");
+      stage = b.stage;
+    } else {
+      receipt = await Receipt.findOne({ participantCode, receiptId: b.receiptId }).session(session).lean();
+      if (!receipt) return NextResponse.json({ message: "Unknown assessment receipt" }, { status: 403 });
+      stage = receipt.stage;
+    }
+    const window = assessmentWindow(plan, stage, now, prior.map((x: any) => x.stage));
+    const form = getAgeAssessment(person.ageGroup as AssessmentAgeGroup, stage);
+    const formHash = hashAssessmentForm(form);
+    await requireAssessmentCurriculum(form, plan.curriculumLinks, session);
+    const approval = await Approval.findOne({ formId: form.formId }).session(session).lean() as any;
+    if (!approval || approval.status !== "approved" || approval.formHash !== formHash || !approval.reviewedBy) throw new Error("Whole-form teacher approval required");
+    // Write-lock the reviewed revision and plan, preventing revocation races
+    // between eligibility checks and receipt issue/submission.
+    const lockedApproval = await Approval.updateOne({ _id: approval._id, revision: approval.revision, status: "approved" }, { $inc: { useChecks: 1 } }, { session });
+    const lockedPlan = await Plan.updateOne({ _id: plan._id, revision: plan.revision }, { $inc: { useChecks: 1 } }, { session });
+    if (!lockedApproval.matchedCount || !lockedPlan.matchedCount) throw new Error("Review/plan changed");
+    if (b.action === "issue") {
+      receipt = await Receipt.findOne({ participantCode, stage, isActive: true }).session(session).lean();
+      if (receipt && (receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition || receipt.formHash !== formHash || receipt.approvalRevision !== approval.revision || receipt.planRevision !== plan.revision)) {
+        await Receipt.updateOne({ _id: receipt._id }, { $set: { isActive: false, closedReason: "superseded-before-submission" } }, { session });
+        receipt = null;
+      }
+      if (!receipt) [receipt] = await Receipt.create([{ receiptId: randomUUID(), participantCode, stage, ageGroup: person.ageGroup, condition: person.condition,
+        formId: form.formId, formHash, formVersion: form.version, approvalRevision: approval.revision,
+        planRevision: plan.revision, issuedAt: now, expiresAt: window.closesAt, isActive: true }], { session });
+    }
+    if (receipt.isActive !== true || receipt.submittedAt || receipt.formHash !== formHash || receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition ||
+      receipt.approvalRevision !== approval.revision || receipt.planRevision !== plan.revision || new Date(receipt.expiresAt) <= now) throw new Error("Stale or completed assessment receipt");
+    if (b.action === "issue") return NextResponse.json({ success: true, receiptId: receipt.receiptId, form: publicAssessmentForm(form), expiresAt: receipt.expiresAt });
+    if (b.action === "display") {
+      await Receipt.updateOne({ receiptId: receipt.receiptId, displayedAt: { $exists: false } }, { $set: { displayedAt: now } }, { session });
+      return NextResponse.json({ success: true });
+    }
+    if (!receipt.displayedAt || new Date(receipt.displayedAt) < new Date(receipt.issuedAt)) throw new Error("Display event required");
+    if (process.env.ASSESSMENT_ALLOW_TEXT_RESPONSES !== "true") throw new Error("Response storage authorization required");
+    if (!["none", "interface-only"].includes(b.supportUsed)) throw new Error("Record permitted support explicitly");
+    const score = scoreAssessment(form, { formVersion: receipt.formVersion, formHash: receipt.formHash, responses: b.responses });
+    const gradedAt = new Date();
+    const result = await Receipt.updateOne({ receiptId: receipt.receiptId, participantCode, submittedAt: { $exists: false } },
+      { $set: { submittedAt: now, isActive: false, closedReason: "submitted", supportUsed: b.supportUsed, responses: b.responses, scoring: { ...score, availableAt: gradedAt, source: "deterministic-key; productive-human-pending" } } }, { session });
+    if (!result.modifiedCount) throw new Error("Already submitted");
+    // No item feedback or keys between forms; open responses need independent human scoring.
+    return NextResponse.json({ success: true, status: "submitted", manualScoringRequired: true });
+    }); } finally { await session.endSession(); }
+  } catch (e) { return NextResponse.json({ message: "Assessment unavailable: check approved form, schedule, response contract or prior submission" }, { status: 409 }); }
+}

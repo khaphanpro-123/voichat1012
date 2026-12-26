@@ -53,3 +53,55 @@ still required.
 It demonstrates approval/revocation/version changes and lagged-history behavior
 using browser memory and explicitly synthetic examples. It never calls a
 database, research API or LLM. Actual research/admin routes remain default-off.
+
+## Age-specific assessment drafts — Word sections 6.2–6.4
+
+`lib/ageAssessments.ts` contains original authored prototypes for groups 7–9,
+11–12, 15–16 and 18–19. Each group has A baseline, B immediate and C delayed
+forms with six common target words and corresponding constructs: two
+recognition, two cued-recall and two productive-use tasks. Prompts/context IDs
+change across stages. These 12 forms / 72 prompts are implementation drafts;
+neither the word counts nor their psychometric equivalence are established by
+the Word. They do not assign CEFR levels or justify cross-age score comparison.
+
+The current drafts support written text only. Images, oral responses and
+assessor transcription for young learners require separately reviewed versions.
+No common composite score is defined. Closed tasks use explicit keys; open
+responses remain pending independent human scoring. The public projection
+removes keys, accepted responses, hidden meanings and rubric anchors, and hides
+the target word when it would reveal the cued-recall answer.
+
+`/teaching/assessment-review` reviews whole forms and configures explicit
+per-participant windows with a teacher-attested training-completion milestone.
+There is no live default of eight weeks, week ten or seven days. The approved
+schedule must identify its source and timezone. The server checks windows;
+missing B does not silently remove the delayed C outcome.
+
+Every target also needs a link to an approved training material revision. Word
+spelling is checked automatically; matching the intended meaning is a recorded
+teacher attestation, not an automatic semantic verification. The new age banks
+are not silently equated with the existing shared B1/B2 training bank. Missing
+training links block a live schedule.
+
+`/api/research/assessments` binds receipts to the signed participant, group,
+condition, whole-form hash and approval/plan revision. Transactions lock the
+participant, approvals, curriculum revisions and schedule to serialize with
+withdrawal/revocation. Changed unsubmitted receipts are superseded with audit;
+completed stages cannot be resubmitted. Display reports are server-received
+client events, not independent proof that the learner saw the page. Empty
+items must be explicit nulls. Answers or item feedback are not returned between
+tests. Raw response storage additionally requires the explicit environment gate
+`ASSESSMENT_ALLOW_TEXT_RESPONSES=true`; this is a technical control, not evidence
+that research or retention authorization exists.
+
+`/demo/assessments` runs only on Preview/development, consumes server-projected
+public forms and keeps all actions in browser memory. Its clock and approval
+buttons are labelled simulations. No database or model is called.
+
+Before a real study: validate age/accessibility and forms with educators, approve
+the target training banks and meaning links, specify the estimand and delay,
+resolve the old CEFR-pretest-dependent enrollment flow through authorized
+pre-baseline participant provisioning, test indexes/transactions on an isolated
+database, establish blind manual scoring/adjudication and export the new event
+contract. No real enrollment flow, real approvals, real scores or learning
+effects are claimed by these synthetic tests.

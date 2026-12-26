@@ -15,6 +15,7 @@ export default function Demo() {
   return <main style={{ background: "#f4f7fb", color: "#173047", minHeight: "100vh", padding: "40px 5%", fontSize: 18 }}>
     <div style={{ maxWidth: 1080, margin: "auto" }}><p>VIETTALK · DEMO DỮ LIỆU GIẢ</p><h1 style={{ fontSize: 42 }}>Duyệt học liệu → giao bài → ghi lịch sử</h1>
       <p>Mọi thao tác chỉ nằm trong bộ nhớ trình duyệt. Tải lại sẽ đặt lại demo. Không gọi AI hoặc cơ sở dữ liệu.</p>
+      <p><a href="/demo/assessments">Xem bộ câu hỏi pretest, posttest và trì hoãn cho bốn nhóm tuổi →</a></p>
       <section style={{ background: "white", padding: 28, borderRadius: 18, marginTop: 24 }}><h2>1. Giáo viên duyệt</h2>
         <p>Mục minh họa: <strong>contribute</strong> · “give something to help achieve a goal” · phiên bản {version}</p>
         <p>Đề minh họa: Complete “Each student can ____ one idea.” · đáp án: contribute.</p>

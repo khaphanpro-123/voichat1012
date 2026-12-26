@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   tasks: { type: [mongoose.Schema.Types.Mixed], required: true }, allowedTypes: [Number],
   reviewedBy: String, reviewedAt: Date, note: String, revision: { type: Number, required: true },
   audit: [mongoose.Schema.Types.Mixed],
+  useChecks: { type: Number, default: 0 },
 }, { timestamps: true });
 schema.index({ studyId: 1, itemId: 1, ageGroup: 1, materialVersion: 1 }, { unique: true });
 export async function materialReviewModel() {
