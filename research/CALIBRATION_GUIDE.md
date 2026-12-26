@@ -133,9 +133,16 @@ IRB protocol number: [pending — fill before pilot].
 
 ## Local scoring interface
 
-The admin page `/admin/research/calibration` can read a **pre-frozen** JSON manifest
+The admin page `/admin/research/calibration` is a default-closed technical prototype.
+It requires researcher admin access; do **not** give teachers admin credentials or
+enter real learner responses into a public Preview. Before actual independent
+teacher scoring, provide a restricted rater-only workflow, freeze and verify the
+SHA-256 of the exact manifest content in each rating file, and record LLM model
+and prompt provenance. A user-entered `frozenAt` string is not proof of a freeze.
+
+The prototype can read a **claimed pre-frozen** JSON manifest
 `{"rubricVersion":"ct-0-8-v1","frozenAt":"...","items":[{"testResultId":"...","itemId":"...","prompt":"...","response":"...","targetWord":"..."}]}`.
-Each teacher opens this manifest separately, scores four 0–2 dimensions without
+In an authorized future rater-only workflow, each teacher opens this manifest separately, scores four 0–2 dimensions without
 seeing LLM scores, and downloads a distinct teacher JSON. The coordinator loads
 the manifest, both teacher files and the authorized `judgescores.json` export.
 All files stay in the browser; the page makes no model or database request.

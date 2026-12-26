@@ -14,6 +14,10 @@ uploads files nor calls an LLM. The CLI checks full rubric scores, identical
 item keys, distinct teacher IDs, a single LLM model ID and the 40-item gate;
 it cannot establish human independence, blinding, true manifest freeze or
 research authorization.
+The current page is admin-only and suitable only as a default-closed technical
+prototype. Do not share admin access with teachers or load real responses into
+a public Preview; implement restricted rater access and manifest hash checks
+before actual independent scoring.
 
 ```powershell
 python research/calibrate_llm_judge.py --manifest private/manifest.json `

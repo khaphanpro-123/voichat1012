@@ -82,6 +82,7 @@ export default function JudgeCalibrationPage() {
   return <main style={{ maxWidth: 1100, margin: "0 auto", padding: 24, color: "#173047" }}>
     <h1>Hiệu chuẩn chấm bài chuyển giao</h1>
     <p>Tệp được đọc trong trình duyệt này. Trang không tải tệp lên máy chủ và không gọi AI. Chỉ sử dụng với dữ liệu được phép nghiên cứu trên máy được quản lý.</p>
+    <p role="note">Bản kỹ thuật hiện chỉ dành cho quản trị viên. Không chia sẻ tài khoản admin cho giáo viên hoặc nhập câu trả lời thật vào Preview. Cần quyền người chấm riêng và dấu vết manifest trước khi chấm thật.</p>
     <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
       <button onClick={() => setMode("teacher")} aria-pressed={mode === "teacher"}>Giáo viên chấm độc lập</button>
       <button onClick={() => setMode("coordinator")} aria-pressed={mode === "coordinator"}>Đối chiếu hai giáo viên và LLM</button>
