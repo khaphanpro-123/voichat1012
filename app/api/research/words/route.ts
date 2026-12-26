@@ -13,6 +13,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { WORD_BANK, getWordsByBand, getActiveWords, toPublicWordEntry } from "@/lib/wordBank";
 import { verifyRequest } from "@/lib/participantAuth";
 import { getAuthUser } from "@/lib/auth";
+import { getResearchModels } from "@/lib/researchDbModels";
+import { reviewsForAge } from "@/lib/materialApprovalStore";
+import { isApproved } from "@/lib/materialApproval";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +39,15 @@ export async function GET(req: NextRequest) {
   const idsParam = searchParams.get("ids");
 
   let words = getActiveWords();
+  // Participant exposure is age-scoped and review-gated even before scheduling.
+  if (participant) {
+    const { Participant } = await getResearchModels();
+    const person = await Participant.findOne({ participantCode: participant }).lean();
+    const age = (person as any)?.ageGroup;
+    if (!age || (person as any)?.dropoutAt) return NextResponse.json({ message: "Material review required" }, { status: 409 });
+    const reviews = await reviewsForAge(age);
+    words = words.filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), age));
+  }
 
   if (idsParam) {
     const ids = new Set(idsParam.split(",").map((s) => s.trim()));

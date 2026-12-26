@@ -34,7 +34,7 @@ LN2 = math.log(2.0)
 #   0 = recognition MCQ, 1 = cloze, 2 = constrained generation, 3 = open paraphrase
 PHI = np.array([0.0, 0.33, 0.66, 1.0], dtype=np.float64)
 
-FEATURE_NAMES = ["bias", "cefr", "wordFreqLog", "userAvgAcc", "timesReviewedLog"]
+FEATURE_NAMES = ["bias", "cefr", "wordFreqLog", "userAvgAcc", "timesReviewedLog", "recentJudgeComposite"]
 
 # Numerical guards. Half-life is clipped to [1 hour, 10 years] in days.
 H_MIN, H_MAX = 1.0 / 24.0, 3650.0

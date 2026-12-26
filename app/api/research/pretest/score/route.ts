@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/pretest/score/route.ts
 // Server-side scoring for the CEFR placement test.
 // No auth required (pre-enrolment). Returns score + cefrLevel + submissionId.
@@ -40,6 +41,7 @@ function newSubmissionId(): string {
 }
 
 export async function POST(req: NextRequest) {
+  return unreviewedForm();
   let body: ScoreRequest;
   try {
     body = await req.json();

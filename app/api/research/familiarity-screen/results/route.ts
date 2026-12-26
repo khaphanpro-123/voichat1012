@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/familiarity-screen/results/route.ts
 //
 // GET — Admin-only aggregate of familiarity screening results.
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 const FAMILIARITY_THRESHOLD = 0.70;
 
 export async function GET(req: NextRequest) {
+  return unreviewedForm();
   const { FamiliarityResponse } = await getResearchModels();
 
   const responses = await FamiliarityResponse.find().lean();

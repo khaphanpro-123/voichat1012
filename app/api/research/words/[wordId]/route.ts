@@ -7,6 +7,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getWordById, toPublicWordEntry } from "@/lib/wordBank";
 import { verifyRequest } from "@/lib/participantAuth";
 import { getAuthUser } from "@/lib/auth";
+import { getResearchModels } from "@/lib/researchDbModels";
+import { reviewsForAge } from "@/lib/materialApprovalStore";
+import { isApproved } from "@/lib/materialApproval";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,16 @@ export async function GET(
   const word = getWordById(params.wordId);
   if (!word) {
     return NextResponse.json({ success: false, message: `Word ${params.wordId} not found` }, { status: 404 });
+  }
+
+  if (participant) {
+    const { Participant } = await getResearchModels();
+    const person = await Participant.findOne({ participantCode: participant }).lean();
+    const age = (person as any)?.ageGroup;
+    const reviews = age ? await reviewsForAge(age) : [];
+    if (!age || (person as any)?.dropoutAt || !isApproved(word, reviews.find(r => r.itemId === word.id), age)) {
+      return NextResponse.json({ message: "Material review required" }, { status: 409 });
+    }
   }
 
   return NextResponse.json({ success: true, word: toPublicWordEntry(word) });

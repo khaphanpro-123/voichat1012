@@ -40,6 +40,7 @@ REVIEW_FIELDS = [
     "explorationSelectionDraw",
     "responseTimeMs", "elapsedMs", "quality", "contextId", "isCatchUp",
     "scheduledAt", "servedAt", "createdAt", "dayIndex",
+    "featureSnapshotAt", "featureNames", "dPrev",
 ]
 
 
@@ -115,6 +116,9 @@ def main():
             "contextId": r.get("contextId"),
             "isCatchUp": r.get("isCatchUp"),
             "scheduledAt": iso(r.get("scheduledAt")),
+            "featureSnapshotAt": iso(r.get("featureSnapshotAt")),
+            "featureNames": r.get("featureNames"),
+            "dPrev": r.get("dPrev"),
             "servedAt": iso(r.get("servedAt")),
             "createdAt": iso(created),
             "dayIndex": day_index,

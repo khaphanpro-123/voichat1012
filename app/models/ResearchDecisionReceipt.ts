@@ -16,6 +16,12 @@ export interface IResearchDecisionReceipt extends Document {
   explorationEligibleTypes?: Array<0 | 1 | 2 | 3>;
   explorationSelectionDraw?: number;
   featureVector: number[];
+  featureSnapshotAt?: Date;
+  predictedRecall?: number;
+  predictionDeltaDays?: number;
+  featureNames?: string[];
+  dPrev?: number;
+  materialApproval?: Record<string, unknown>;
   schedulerVersion: string;
   weightsVersion: string;
   taskPromptHash: string;
@@ -44,6 +50,12 @@ const ResearchDecisionReceiptSchema = new Schema<IResearchDecisionReceipt>({
   explorationEligibleTypes: { type: [Number], default: undefined },
   explorationSelectionDraw: { type: Number, min: 0, max: 1 },
   featureVector: { type: [Number], required: true },
+  featureSnapshotAt: Date,
+  predictedRecall: Number,
+  predictionDeltaDays: Number,
+  featureNames: [String],
+  dPrev: Number,
+  materialApproval: Schema.Types.Mixed,
   schedulerVersion: { type: String, required: true },
   weightsVersion: { type: String, required: true },
   taskPromptHash: { type: String, required: true },

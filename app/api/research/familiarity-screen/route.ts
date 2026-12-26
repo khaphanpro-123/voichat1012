@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/familiarity-screen/route.ts
 //
 // POST — Submit word-familiarity screening responses (H5 word bank validation).
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 // ── GET: public word list for the screener form ───────────────────────────────
 export async function GET() {
+  return unreviewedForm();
   const words = getActiveWords().map((w) => ({
     id: w.id,
     word: w.word,
@@ -28,6 +30,7 @@ export async function GET() {
 
 // ── POST: submit familiarity responses ────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  return unreviewedForm();
   let body: {
     screenerId?: string;
     responses?: Record<string, boolean>;

@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/posttest/submit/route.ts
 // Accept and score a posttest submission.
 //
@@ -28,6 +29,7 @@ function bad(msg: string, status = 400) {
 }
 
 export async function POST(req: NextRequest) {
+  return unreviewedForm();
   const participantCode = verifyRequest(req.headers.get("authorization"));
   if (!participantCode) return bad("Unauthorized", 401);
 

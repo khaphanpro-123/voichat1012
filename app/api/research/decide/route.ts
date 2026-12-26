@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/decide/route.ts
 // Endpoint ra quyết định WHEN → WHAT → HOW cho một người tham gia.
 //
@@ -67,6 +68,7 @@ interface WordAgg {
 }
 
 export async function POST(req: NextRequest) {
+  return unreviewedForm();
   const participantCode = verifyRequest(req.headers.get("authorization"));
   if (!participantCode) {
     return bad("Missing or invalid Authorization: Bearer token.", 401);

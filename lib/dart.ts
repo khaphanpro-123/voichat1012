@@ -122,7 +122,7 @@ export function dartSchedule(
     halfLife: h,
     intervalDays: Math.max(1, tNext),
     nextRetrievalType: dNext,
-    predictedRecall: predictRecall(h, tNext),
+    predictedRecall: predictRecall(h, Math.max(1, tNext)),
   };
 }
 

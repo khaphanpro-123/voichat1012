@@ -29,6 +29,8 @@ import { acisDecide, type AcisCandidate, type AcisDecision, type AgeGroupId } fr
 import { rptsDecide, type RptsDecision } from "./rpts";
 import type { RetrievalType } from "./retrievalTasks/types";
 import { getActiveWords, getWordById, type WordEntry } from "./wordBank";
+import { isApproved, MATERIAL_VERSION } from "./materialApproval";
+import { reviewsForAge } from "./materialApprovalStore";
 
 export interface LivePolicyModels {
   ReviewLog: any;
@@ -67,7 +69,8 @@ export async function runLiveWhatHowPolicy(opts: {
 }): Promise<LivePolicyResult> {
   const { models, participantCode, condition, ageGroup } = opts;
   const now = opts.now ?? new Date();
-  const words = getActiveWords();
+  const reviews = await reviewsForAge(ageGroup);
+  const words = getActiveWords().filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), ageGroup));
 
   // ---- Bulk state ---------------------------------------------------------
   const [sm2States, timingStates, wordStats, todayStats] = await Promise.all([
@@ -138,7 +141,7 @@ export async function runLiveWhatHowPolicy(opts: {
     return {
       itemId: w.id,
       senseId: w.id, // word bank is single-sense per entry
-      materialVersion: "wordbank@1",
+      materialVersion: MATERIAL_VERSION,
       programPriority: w.cefrBand === "B2" ? 0.6 : 0.5,
       approved: true,
       predictedRecall,
@@ -197,6 +200,7 @@ export async function runLiveWhatHowPolicy(opts: {
   const rpts = rptsDecide({
     decisionAt: now.toISOString(),
     ageGroup,
+    productiveApprovedForItem: reviews.find(r => r.itemId === word.id)!.allowedTypes.some(t => PRODUCTIVE_TYPES.includes(t as RetrievalType)),
     state: {
       predictedRecall,
       completedReceptive,
@@ -208,7 +212,7 @@ export async function runLiveWhatHowPolicy(opts: {
     word,
     acis,
     rpts,
-    allowedTypes: rpts.target === "P" ? PRODUCTIVE_TYPES : RECEPTIVE_TYPES,
+    allowedTypes: (rpts.target === "P" ? PRODUCTIVE_TYPES : RECEPTIVE_TYPES).filter(t => reviews.find(r => r.itemId === word.id)!.allowedTypes.includes(t)),
   };
 }
 

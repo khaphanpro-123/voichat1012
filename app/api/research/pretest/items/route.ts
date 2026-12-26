@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/pretest/items/route.ts
 // Serve the public (answer-stripped) CEFR pretest items.
 // No auth required — the test itself is public; only the scoring is server-side.
@@ -8,6 +9,7 @@ import { toPublicPretestItems } from "@/lib/pretestItems";
 export const dynamic = "force-dynamic";
 
 export function GET() {
+  return unreviewedForm();
   return NextResponse.json({
     success: true,
     items: toPublicPretestItems(),

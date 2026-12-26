@@ -22,6 +22,10 @@ export interface IReviewLog extends Document {
   explorationEligibleTypes?: Array<0 | 1 | 2 | 3>;
   explorationSelectionDraw?: number;
   featureVector: number[];           // x_i
+  featureSnapshotAt?: Date;
+  featureNames?: string[];
+  dPrev?: number;
+  materialApproval?: Record<string, unknown>;
   contextId?: string;                // c_i for CARTS
   recall: 0 | 1;                     // r_i
   responseTimeMs?: number;           // RT_i
@@ -67,6 +71,10 @@ const ReviewLogSchema = new Schema<IReviewLog>({
   explorationEligibleTypes: { type: [Number], default: undefined },
   explorationSelectionDraw: { type: Number, min: 0, max: 1 },
   featureVector: { type: [Number], default: [] },
+  featureSnapshotAt: Date,
+  featureNames: [String],
+  dPrev: Number,
+  materialApproval: Schema.Types.Mixed,
   contextId: { type: String },
   recall: { type: Number, enum: [0, 1], required: true },
   responseTimeMs: { type: Number },

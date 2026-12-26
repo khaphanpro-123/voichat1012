@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 from collections import defaultdict
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -47,47 +48,99 @@ def load_jsonl(path):
 
 def load_mongo(uri, min_delta=0.0):
     from pymongo import MongoClient
-    client = MongoClient(uri)
+    client = MongoClient(uri, tz_aware=True)
     db = client.get_default_database()
     cur = db.reviewlogs.find({}, {
         "userId": 1, "word": 1, "featureVector": 1, "deltaDays": 1,
         "retrievalType": 1, "recall": 1, "condition": 1, "responseTimeMs": 1,
+        "vocabularyId": 1, "createdAt": 1, "scheduledAt": 1,
+        "featureSnapshotAt": 1, "featureNames": 1, "completed": 1,
     })
     return [dict(r, _id=str(r.get("_id", ""))) for r in cur]
 
 
+def _time(value, label):
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"{label}: invalid timestamp") from exc
+    else:
+        raise ValueError(f"{label}: missing timestamp")
+    if parsed.tzinfo is None:
+        raise ValueError(f"{label}: timezone required")
+    return parsed.astimezone(timezone.utc)
+
+
 def to_arrays(rows, drop_first_exposure=True):
-    """
-    Returns X, D, delta, r, groups(userId).
+    """Receipt-snapshot contract; D is the PRIOR completed task, never current.
 
-    drop_first_exposure: the very first sighting of a word has delta = 0, which
-    carries no forgetting information and forces p -> 1. Keeping those rows
-    inflates every model's accuracy identically and hides real differences.
+    Require timezone-aware createdAt (completion), scheduledAt (prediction),
+    featureSnapshotAt <= scheduledAt and explicit featureNames matching serving.
+    Legacy rows lacking provenance are rejected rather than padded or guessed.
+    Pending/abandoned rows never enter the lag history. First exposures are
+    excluded: there is no defined previous retrieval type for them.
+    Delta is recomputed at prediction time, NOT copied from completion logs.
     """
+    if not drop_first_exposure:
+        raise ValueError("First exposures have no d_prev; a separate cold-start model is required")
+    histories = defaultdict(list)
+    for row in rows:
+        if row.get("completed") is False or row.get("recall") is None:
+            continue
+        if type(row.get("recall")) not in (int, float) or row["recall"] not in (0, 1):
+            raise ValueError("Completed row needs binary recall")
+        user = row.get("userId") or row.get("participant")
+        item = row.get("vocabularyId")
+        if not isinstance(user, str) or not user or not item:
+            raise ValueError("Stable learner and vocabularyId required; word text is not an item ID")
+        kind = row.get("retrievalType")
+        if type(kind) is not int or kind not in (0, 1, 2, 3):
+            raise ValueError("Completed event needs valid retrievalType")
+        completed = _time(row.get("createdAt"), "createdAt")
+        prediction = _time(row.get("scheduledAt"), "scheduledAt")
+        snapshot = _time(row.get("featureSnapshotAt"), "featureSnapshotAt")
+        if snapshot > prediction or prediction >= completed:
+            raise ValueError("Require featureSnapshotAt <= scheduledAt < completion")
+        fv = row.get("featureVector")
+        if row.get("featureNames") != FEATURE_NAMES or not isinstance(fv, list) or len(fv) != len(FEATURE_NAMES):
+            raise ValueError("Explicit featureNames/vector must match six-feature serving contract")
+        if any(type(v) not in (float, int) or not np.isfinite(v) for v in fv):
+            raise ValueError("Non-finite or nonnumeric feature vector")
+        histories[(user, str(item))].append((completed, prediction, snapshot, row))
+
     keep = []
-    for r in rows:
-        fv = r.get("featureVector") or []
-        if len(fv) == 0:
-            continue
-        d = float(r.get("deltaDays") or 0.0)
-        if drop_first_exposure and d <= 0:
-            continue
-        keep.append(r)
-
+    for (user, item), events in histories.items():
+        events.sort(key=lambda event: event[0])
+        if len({event[0] for event in events}) != len(events):
+            raise ValueError("Ambiguous tied completion timestamps for learner-item")
+        for completed, prediction, snapshot, row in events:
+            if any(event[0] == prediction or event[0] == snapshot for event in events):
+                raise ValueError("Ambiguous completion at prediction/snapshot boundary")
+            prior = [event for event in events if event[0] < snapshot]
+            if not prior:
+                # First exposure only when no earlier completion exists at all.
+                if any(event[0] < prediction for event in events):
+                    raise ValueError("Snapshot predates a completed event needed at prediction")
+                continue
+            previous = prior[-1]
+            if any(snapshot < event[0] < prediction for event in events):
+                raise ValueError("Stale snapshot: history changed before prediction")
+            if row.get("dPrev") is not None and row["dPrev"] != previous[3]["retrievalType"]:
+                raise ValueError("Receipt dPrev disagrees with prior completed event")
+            keep.append({**row, "d_prev": previous[3]["retrievalType"],
+                         "predictionDeltaDays": (prediction - previous[0]).total_seconds() / 86400,
+                         "_learner": user})
     if not keep:
-        raise SystemExit("No usable rows. Have any reviews with deltaDays > 0 been logged?")
-
-    width = max(len(r["featureVector"]) for r in keep)
-    X = np.zeros((len(keep), width))
-    for i, r in enumerate(keep):
-        fv = r["featureVector"]
-        X[i, :len(fv)] = fv
-
-    D = np.array([int(r.get("retrievalType") or 0) for r in keep], dtype=np.int64)
-    delta = np.array([float(r["deltaDays"]) for r in keep], dtype=np.float64)
-    y = np.array([float(r.get("recall") or 0) for r in keep], dtype=np.float64)
-    groups = np.array([str(r.get("userId", "unknown")) for r in keep])
-    return X, D, delta, y, groups, keep
+        raise ValueError("No eligible repeat reviews with verified pre-prediction history")
+    keep.sort(key=lambda row: (_time(row["scheduledAt"], "scheduledAt"), row["_learner"], str(row["vocabularyId"])))
+    return (np.asarray([row["featureVector"] for row in keep], dtype=float),
+            np.asarray([row["d_prev"] for row in keep], dtype=np.int64),
+            np.asarray([row["predictionDeltaDays"] for row in keep], dtype=float),
+            np.asarray([row["recall"] for row in keep], dtype=float),
+            np.asarray([row["_learner"] for row in keep]), keep)
 
 
 # ------------------------------------------------------- CV by learner
@@ -146,10 +199,15 @@ def main():
     args = ap.parse_args()
 
     rows = load_jsonl(args.path) if args.source == "jsonl" else load_mongo(args.mongo_uri)
-    if args.condition:
-        rows = [r for r in rows if r.get("condition") == args.condition]
-
     X, D, delta, y, groups, kept = to_arrays(rows)
+    # Construct history before selecting an analysis arm: filtering first can
+    # silently erase a genuine prior event when an arm changed historically.
+    if args.condition:
+        selected = np.asarray([row.get("condition") == args.condition for row in kept])
+        if not selected.any():
+            raise ValueError("No eligible rows in requested condition")
+        X, D, delta, y, groups = (array[selected] for array in (X, D, delta, y, groups))
+        kept = [row for row, include in zip(kept, selected) if include]
     n, f = X.shape
     print(f"rows={n:,}  features={f}  learners={len(np.unique(groups))}  recall_rate={y.mean():.3f}")
     print(f"retrieval-type counts: {dict(zip(*np.unique(D, return_counts=True)))}\n")
@@ -247,6 +305,9 @@ def main():
             "source": args.source,
             "condition": args.condition,
             "primaryRq1Inference": "BLOCKED_PENDING_CLUSTERED_NULL_TEST",
+            "predictorContract": "prior-completed-task@1",
+            "deltaOrigin": "scheduledAt minus prior completion createdAt",
+            "coldStart": "excluded; no fabricated d_prev",
         },
     }
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)

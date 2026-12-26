@@ -1,3 +1,4 @@
+import { unreviewedForm } from "@/lib/researchMaterialGate";
 // app/api/research/posttest/items/route.ts
 // Serve the posttest item set for a participant.
 //
@@ -27,6 +28,7 @@ import { verifyRequest } from "@/lib/participantAuth";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  return unreviewedForm();
   const participant = verifyRequest(req.headers.get("authorization"));
   if (!participant) {
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });

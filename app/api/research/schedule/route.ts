@@ -5,7 +5,6 @@ import { verifyRequest } from "@/lib/participantAuth";
 import { getWordById } from "@/lib/wordBank";
 import { buildFeatureVector } from "@/lib/dart";
 import { decideTaskType, RETRIEVAL_POLICY_VERSION, type SchedulerName } from "@/lib/retrievalTasks/session";
-import { generateRetrievalTask } from "@/lib/retrievalTaskGenerator";
 import { getVersionStamp, hashPrompt } from "@/lib/researchVersion";
 import { issueResearchDecisionReceipt } from "@/lib/researchDecisionReceipt";
 import { sanitiseForClient } from "@/lib/experimentBlinding";
@@ -15,6 +14,10 @@ import {
 } from "@/lib/researchLivePolicy";
 import type { AgeGroupId } from "@/lib/acis";
 import type { RetrievalType } from "@/lib/retrievalTasks/types";
+import { isApproved, materialHash, MATERIAL_VERSION } from "@/lib/materialApproval";
+import { reviewsForAge } from "@/lib/materialApprovalStore";
+import { DEFAULT_DART_WEIGHTS, halfLife, predictRecall } from "@/lib/dart";
+import { getDartWeights } from "@/lib/dartWeights";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +100,14 @@ export async function POST(req: NextRequest) {
     }
     if (!word) return badRequest("No study word available", 409);
 
+    const ageGroup = (participant as any).ageGroup;
+    if (!ageGroup) return badRequest("Verified age group required for material review", 409);
+    const approvals = await reviewsForAge(ageGroup);
+    const approval = approvals.find(r => r.itemId === word!.id);
+    if (!isApproved(word, approval, ageGroup)) return badRequest("Teacher approval required for this material and age group", 409);
+    allowedTypes = (allowedTypes ?? [0, 1, 2, 3]).filter(t => approval.allowedTypes.includes(t));
+    if (!allowedTypes.length) return badRequest("No approved task target is available", 409);
+
     const now = new Date();
     // A receipt is a lease on a task, not an unbounded token mint. Close only
     // expired leases here; a live task must be submitted or expire before the
@@ -142,11 +153,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const featureSnapshotAt = new Date();
     const history = await ReviewLog.find({
       userId: participantCode,
       vocabularyId: word.id,
       condition,
-    }).sort({ createdAt: -1 }).select({ recall: 1, retrievalType: 1 }).lean();
+      createdAt: { $lt: featureSnapshotAt },
+    }).sort({ createdAt: -1 }).select({ recall: 1, retrievalType: 1, createdAt: 1 }).lean();
+    if (history.some((row: any) => !Number.isFinite(new Date(row.createdAt).getTime())) ||
+        history.some((row: any, index: number) => index > 0 && new Date(row.createdAt).getTime() === new Date((history[index - 1] as any).createdAt).getTime())) {
+      return badRequest("Ambiguous completed history; audit required before prediction", 409);
+    }
     const reviewed = history.length;
     const accuracy = reviewed ? history.filter((row: any) => row.recall === 1).length / reviewed : 0.5;
     const featureVector = buildFeatureVector({
@@ -174,13 +191,19 @@ export async function POST(req: NextRequest) {
       },
     );
 
-    const task = await generateRetrievalTask(word.word, word.sentences[0] ?? "", taskDecision.retrievalType);
+    // Serve exactly the prompt/options/answer reviewed by the teacher; no runtime AI generation.
+    const approvedTask = approval.tasks.find(t => t.type === taskDecision.retrievalType)!;
+    if (!approvedTask) return badRequest("Selected task has no teacher approval", 409);
+    const task = { ...approvedTask };
     if (task.type !== taskDecision.retrievalType) {
       throw new Error("RETRIEVAL_TASK_TYPE_MISMATCH");
     }
     const version = getVersionStamp();
     const receipt = issueResearchDecisionReceipt();
     const issuedAt = new Date();
+    const predictionDeltaDays = history.length ? (featureSnapshotAt.getTime() - new Date((history[0] as any).createdAt).getTime()) / 86400000 : 0;
+    const predictionWeights = getDartWeights();
+    const predictionHalfLife = halfLife(predictionWeights.theta, condition === "hlr" ? 0 : predictionWeights.alpha, featureVector, history.length ? (history[0] as any).retrievalType : 0);
     await ResearchDecisionReceipt.create({
       receiptId: receipt.receiptId,
       participantCode,
@@ -196,6 +219,12 @@ export async function POST(req: NextRequest) {
       explorationEligibleTypes: taskDecision.explorationEligibleTypes,
       explorationSelectionDraw: taskDecision.explorationSelectionDraw,
       featureVector,
+      featureSnapshotAt,
+      predictedRecall: history.length ? predictRecall(predictionHalfLife, predictionDeltaDays) : undefined,
+      predictionDeltaDays,
+      featureNames: DEFAULT_DART_WEIGHTS.featureNames,
+      dPrev: history.length ? (history[0] as any).retrievalType : undefined,
+      materialApproval: { id: String(approval._id), revision: approval.revision, ageGroup, materialVersion: MATERIAL_VERSION, contentHash: materialHash(word) },
       schedulerVersion: version.schedulerVersion,
       weightsVersion: version.weightsVersion,
       taskPromptHash: hashPrompt(task.prompt),

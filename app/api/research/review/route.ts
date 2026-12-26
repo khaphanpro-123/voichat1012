@@ -23,6 +23,9 @@
 // enumerable (P0001–P9999), allowing an attacker to inject reviews for any participant.
 
 import { NextRequest, NextResponse } from "next/server";
+import { materialReviewModel, reviewScope } from "@/lib/materialApprovalStore";
+import { isApproved } from "@/lib/materialApproval";
+import { getWordById } from "@/lib/wordBank";
 import { connectResearchDB } from "@/lib/researchDb";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { hashPrompt, getWeightsVersion } from "@/lib/researchVersion";
@@ -150,6 +153,13 @@ export async function POST(req: NextRequest) {
         throw new Error("RECEIPT_PROMPT_MISMATCH");
       }
 
+      const material = (receipt as any).materialApproval;
+      const item = getWordById((receipt as any).vocabularyId);
+      if (!material || !item || material.ageGroup !== (participant as any).ageGroup) throw new Error("RECEIPT_UNAVAILABLE");
+      const Approval = await materialReviewModel();
+      const approval = await Approval.findOne({ ...reviewScope(material.ageGroup), itemId: item.id }).session(session as any).lean();
+      if (!isApproved(item, approval as any, material.ageGroup) || (approval as any).revision !== material.revision) throw new Error("RECEIPT_UNAVAILABLE");
+
       const consumed = await ResearchDecisionReceipt.findOneAndUpdate(
         { _id: (receipt as any)._id, isActive: true, consumedAt: { $exists: false }, expiresAt: { $gt: now } },
         { $set: { consumedAt: now, consumedByClientEventId: body.clientEventId, isActive: false } },
@@ -187,6 +197,10 @@ export async function POST(req: NextRequest) {
         deltaDays: serverDeltaDays,
         retrievalType: (receipt as any).retrievalType,
         featureVector: (receipt as any).featureVector,
+        featureSnapshotAt: (receipt as any).featureSnapshotAt,
+        featureNames: (receipt as any).featureNames,
+        dPrev: (receipt as any).dPrev,
+        materialApproval: (receipt as any).materialApproval,
         contextId: body.contextId,
         recall,
         responseTimeMs: body.responseTimeMs,
@@ -196,7 +210,7 @@ export async function POST(req: NextRequest) {
         condition: (receipt as any).condition,
         schedulerVersion: (receipt as any).schedulerVersion,
         weightsVersion: (receipt as any).weightsVersion,
-        scheduledAt: new Date((receipt as any).issuedAt),
+        scheduledAt: new Date((receipt as any).featureSnapshotAt),
         servedAt: new Date(body.servedAt),
         elapsedMs: body.elapsedMs,
         serverDeltaDays,
