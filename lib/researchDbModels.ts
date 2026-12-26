@@ -26,6 +26,9 @@ import PretestSubmissionModel from "@/app/models/PretestSubmission";
 import TestResultModel from "@/app/models/TestResult";
 import JudgeScoreModel from "@/app/models/JudgeScore";
 import FamiliarityResponseModel from "@/app/models/FamiliarityResponse";
+import ResearchDecisionReceiptModel from "@/app/models/ResearchDecisionReceipt";
+import ResearchSm2StateModel from "@/app/models/ResearchSm2State";
+import ResearchTimingStateModel from "@/app/models/ResearchTimingState";
 
 export interface ResearchModels {
   Participant: typeof ParticipantModel;
@@ -37,6 +40,9 @@ export interface ResearchModels {
   TestResult: typeof TestResultModel;
   JudgeScore: typeof JudgeScoreModel;
   FamiliarityResponse: typeof FamiliarityResponseModel;
+  ResearchDecisionReceipt: typeof ResearchDecisionReceiptModel;
+  ResearchSm2State: typeof ResearchSm2StateModel;
+  ResearchTimingState: typeof ResearchTimingStateModel;
 }
 
 /**
@@ -93,5 +99,8 @@ export async function getResearchModels(): Promise<ResearchModels> {
     TestResult: bind("TestResult", TestResultModel),
     JudgeScore: bind("JudgeScore", JudgeScoreModel),
     FamiliarityResponse: bind("FamiliarityResponse", FamiliarityResponseModel),
+    ResearchDecisionReceipt: bind("ResearchDecisionReceipt", ResearchDecisionReceiptModel),
+    ResearchSm2State: bind("ResearchSm2State", ResearchSm2StateModel),
+    ResearchTimingState: bind("ResearchTimingState", ResearchTimingStateModel),
   };
 }

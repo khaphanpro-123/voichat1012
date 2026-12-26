@@ -7,10 +7,20 @@ import mongoose, { Schema, Document } from "mongoose";
  */
 export interface IReviewLog extends Document {
   userId: string;
-  vocabularyId: mongoose.Types.ObjectId;
+  // App vocabulary uses ObjectId; the frozen RCT word bank uses stable IDs
+  // such as "w_001". Retaining both is necessary for an isolated research
+  // log and avoids coercing a study identifier into a nonexistent document.
+  vocabularyId: mongoose.Types.ObjectId | string;
   word: string;
   deltaDays: number;                 // Δ_i: elapsed days since last review
   retrievalType: 0 | 1 | 2 | 3;      // d_i
+  taskPolicyVersion?: string;         // immutable server-side retrieval-policy version
+  heuristicRetrievalType?: 0 | 1 | 2 | 3;
+  explorationEpsilon?: number;       // 0 outside the DART exploration policy
+  explorationDraw?: number;          // server PRNG draw used for epsilon branch
+  explorationSelected?: boolean;
+  explorationEligibleTypes?: Array<0 | 1 | 2 | 3>;
+  explorationSelectionDraw?: number;
   featureVector: number[];           // x_i
   contextId?: string;                // c_i for CARTS
   recall: 0 | 1;                     // r_i
@@ -45,10 +55,17 @@ export interface IReviewLog extends Document {
 
 const ReviewLogSchema = new Schema<IReviewLog>({
   userId: { type: String, required: true, index: true },
-  vocabularyId: { type: Schema.Types.ObjectId, ref: "Vocabulary", required: true, index: true },
+  vocabularyId: { type: Schema.Types.Mixed, required: true, index: true },
   word: { type: String, required: true },
   deltaDays: { type: Number, required: true },
   retrievalType: { type: Number, min: 0, max: 3, required: true },
+  taskPolicyVersion: { type: String },
+  heuristicRetrievalType: { type: Number, min: 0, max: 3 },
+  explorationEpsilon: { type: Number, min: 0, max: 1 },
+  explorationDraw: { type: Number, min: 0, max: 1 },
+  explorationSelected: { type: Boolean },
+  explorationEligibleTypes: { type: [Number], default: undefined },
+  explorationSelectionDraw: { type: Number, min: 0, max: 1 },
   featureVector: { type: [Number], default: [] },
   contextId: { type: String },
   recall: { type: Number, enum: [0, 1], required: true },
@@ -86,3 +103,4 @@ ReviewLogSchema.index({ sessionId: 1, createdAt: 1 });
 
 export default (mongoose.models.ReviewLog as mongoose.Model<IReviewLog>) ||
   mongoose.model<IReviewLog>("ReviewLog", ReviewLogSchema);
+

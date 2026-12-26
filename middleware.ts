@@ -4,6 +4,26 @@ import { getToken } from "next-auth/jwt"
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // Research and experimental scheduler endpoints are not part of the public
+  // teaching product. They contain participant-level operations and model
+  // administration, so production must fail closed unless an explicitly
+  // approved, isolated research deployment enables them.
+  const isResearchApi =
+    pathname === "/api/research" || pathname.startsWith("/api/research/")
+  const isExperimentalSchedulerApi =
+    pathname === "/api/dart" || pathname.startsWith("/api/dart/") ||
+    pathname === "/api/carts" || pathname.startsWith("/api/carts/")
+  const isResearchPage =
+    pathname === "/research" || pathname.startsWith("/research/") ||
+    pathname === "/dashboard-new/study" || pathname.startsWith("/dashboard-new/study/")
+
+  if (
+    (isResearchApi || isExperimentalSchedulerApi || isResearchPage) &&
+    process.env.DART_RESEARCH_ENABLED !== "true"
+  ) {
+    return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
+  }
+
   // Get NextAuth token
   const token = await getToken({ 
     req: request, 
@@ -48,6 +68,10 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/research/:path*",
+    "/api/dart/:path*",
+    "/api/carts/:path*",
+    "/research/:path*",
     "/dashboard-new/:path*",
     "/dashboard/:path*",
     "/assessment/:path*",

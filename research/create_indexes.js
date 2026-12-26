@@ -12,8 +12,9 @@
 
 const path = require("path");
 const fs = require("fs");
+const { INDEXES } = require("./index_specs");
 
-// Xem ghi chú trong verify_env.js — override DNS khi hệ thống chặn SRV query.
+// Override DNS khi hệ thống chặn SRV query (querySrv ECONNREFUSED).
 if (process.env.RESEARCH_DNS_SERVERS) {
   try {
     require("dns").setServers(process.env.RESEARCH_DNS_SERVERS.split(",").map((s) => s.trim()));
@@ -44,45 +45,6 @@ const uri = env.RESEARCH_MONGO_URI || env.MONGO_URI;
 const dbName = env.RESEARCH_MONGO_DB || env.MONGO_DB || "viettalk_research";
 if (!uri) { console.error("❌ MONGO_URI (or RESEARCH_MONGO_URI) missing in .env.research"); process.exit(1); }
 if (dbName === "viettalk") { console.error("❌ Refusing to run on production DB (dbName=viettalk)"); process.exit(1); }
-
-// Spec: mỗi collection → mảng { keys, options }
-// Bám theo schema hiện có: app/models/ReviewLog.ts, Participant, TestResult, JudgeScore
-const INDEXES = {
-  reviewlogs: [
-    { keys: { userId: 1, vocabularyId: 1, createdAt: -1 }, options: { name: "user_word_time" } },
-    { keys: { clientEventId: 1 }, options: { name: "clientEventId_unique", unique: true, sparse: true } },
-    { keys: { sessionId: 1 }, options: { name: "sessionId" } },
-    { keys: { condition: 1, createdAt: -1 }, options: { name: "condition_time" } },
-    { keys: { weightsVersion: 1 }, options: { name: "weightsVersion" } },
-  ],
-  participants: [
-    { keys: { participantCode: 1 }, options: { name: "participantCode_unique", unique: true } },
-    // Schema hiện tại (app/models/Participant.ts): userId (salted), condition,
-    // cefrLevel, stratum, ageGroup — KHÔNG có hashedUserId/armLabel/cefrBand.
-    { keys: { userId: 1 }, options: { name: "userId_unique", unique: true, sparse: true } },
-    { keys: { condition: 1, cefrLevel: 1 }, options: { name: "condition_cefr" } },
-    { keys: { stratum: 1, condition: 1 }, options: { name: "stratum_condition" } },
-    { keys: { enrolledAt: -1 }, options: { name: "enrolledAt" } },
-  ],
-  decisionlogs: [
-    // app/models/DecisionLog.ts — audit WHEN/WHAT/HOW (D-017)
-    { keys: { decisionId: 1 }, options: { name: "decisionId_unique", unique: true } },
-    { keys: { participantCode: 1, decisionAt: -1 }, options: { name: "participant_decisionTime" } },
-    { keys: { decisionType: 1, decisionAt: -1 }, options: { name: "type_time" } },
-    { keys: { "teacherReview.status": 1, decisionAt: -1 }, options: { name: "teacherStatus_time" } },
-  ],
-  testresults: [
-    { keys: { participantCode: 1, testType: 1 }, options: { name: "participant_test_unique", unique: true } },
-    { keys: { submittedAt: -1 }, options: { name: "submittedAt" } },
-  ],
-  judgescores: [
-    { keys: { testResultId: 1, itemId: 1, judgeId: 1 }, options: { name: "score_unique", unique: true } },
-    { keys: { judgeId: 1, createdAt: -1 }, options: { name: "judge_time" } },
-  ],
-  familiarityresponses: [
-    { keys: { screenerId: 1 }, options: { name: "screenerId_unique", unique: true } },
-  ],
-};
 
 (async () => {
   let mongoose;
@@ -123,3 +85,4 @@ const INDEXES = {
   console.log(`\nDone. ${created} index calls succeeded, ${failed} failed.`);
   process.exit(failed > 0 ? 1 : 0);
 })();
+

@@ -3,7 +3,8 @@
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { ArrowRight, BookOpen, Mic } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import DashboardHome from "@/components/DashboardHome";
 
@@ -17,30 +18,28 @@ export default function DashboardNewPage() {
     }
   }, [status, router]);
 
-  if (status === "loading") {
+  if (status !== "authenticated") {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
-        <motion.div
-          className="text-5xl"
-          animate={{ scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-        >
-          
-        </motion.div>
-        <motion.p 
-          className="text-gray-500"
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 2, repeat: Infinity }}
-        >
-          Đang tải...
-        </motion.p>
+      <div role="status" className="vt-page flex min-h-screen items-center justify-center px-4 text-[#52647b]">
+        {status === "loading" ? "Đang mở không gian học…" : "Đang chuyển đến trang đăng nhập…"}
       </div>
     );
   }
 
   return (
     <DashboardLayout>
-      <DashboardHome />
+      <div className="vt-page min-h-full px-4 py-6 sm:px-8 sm:py-8">
+        <section className="vt-card mx-auto max-w-6xl bg-[linear-gradient(135deg,#ffffff,#e9f3f8)] p-6 sm:p-8">
+          <p className="vt-kicker">Không gian của bạn</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#14243f] sm:text-4xl">Hôm nay bạn muốn học gì?</h1>
+          <p className="vt-muted mt-3 max-w-2xl">Chọn một hoạt động để bắt đầu. Bạn có thể quay lại từ cần ôn bất cứ lúc nào.</p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Link href="/dashboard-new/teaching-review" className="vt-button vt-button-primary gap-2"><BookOpen aria-hidden="true" size={18} /> Ôn từ vựng <ArrowRight aria-hidden="true" size={17} /></Link>
+            <Link href="/dashboard-new/chat" className="vt-button vt-button-secondary gap-2"><Mic aria-hidden="true" size={18} /> Luyện nói</Link>
+          </div>
+        </section>
+        <div className="mx-auto mt-6 max-w-6xl"><DashboardHome /></div>
+      </div>
     </DashboardLayout>
   );
 }

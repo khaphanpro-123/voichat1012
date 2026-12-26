@@ -1,25 +1,23 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import clientPromise from "@/lib/mongodb";
+import { authOptions } from "@/lib/authOptions";
+import { connectDB } from "@/lib/db";
+import User from "@/app/models/User";
 
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
     
-    if (!session?.user?.email) {
+    const id = (session?.user as { id?: unknown } | undefined)?.id;
+    if (typeof id !== "string" || !/^[a-fA-F0-9]{24}$/.test(id)) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    const client = await clientPromise;
-    const db = client.db();
-    
-    const user = await db.collection("users").findOne({ 
-      email: session.user.email 
-    });
+    await connectDB();
+    const user = await User.findById(id).select("email fullName role createdAt").lean();
 
     if (!user) {
       return NextResponse.json(
@@ -31,15 +29,14 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       user: {
-        id: user._id.toString(),
+        id,
         email: user.email,
-        name: user.name,
+        name: user.fullName,
         role: user.role || "user",
         createdAt: user.createdAt
       }
-    });
-  } catch (error) {
-    console.error("Get user error:", error);
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500 }

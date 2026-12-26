@@ -66,6 +66,35 @@ body {
   color: hsl(var(--foreground));
 }
 
+/* VietTalk V1: calm learning surfaces shared by public and teaching pages. */
+:root {
+  --vt-navy: #14243f;
+  --vt-indigo: #304a84;
+  --vt-cyan: #0e7490;
+  --vt-emerald: #047857;
+  --vt-surface: #ffffff;
+  --vt-canvas: #f3f7fb;
+  --vt-muted: #52647b;
+  --vt-line: #d9e3ee;
+}
+
+.vt-page { min-width: 0; background: var(--vt-canvas); color: var(--vt-navy); }
+.vt-card { min-width: 0; max-width: 100%; background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: 1.25rem; box-shadow: 0 16px 40px -32px #14243f88; }
+.vt-kicker { color: var(--vt-cyan); font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.vt-muted { color: var(--vt-muted); }
+.vt-button { display: inline-flex; max-width: 100%; align-items: center; justify-content: center; min-height: 44px; border-radius: .75rem; padding: .7rem 1.15rem; font-weight: 700; transition: background-color .2s, transform .2s, box-shadow .2s; }
+.vt-button-primary { background: var(--vt-indigo); color: white; }
+.vt-button-primary:hover { background: #23386b; }
+.vt-button-secondary { background: white; color: var(--vt-navy); border: 1px solid #9daec2; }
+.vt-button-secondary:hover { background: #edf5fb; }
+.vt-button:disabled { opacity: .55; cursor: not-allowed; }
+.vt-field { min-width: 0; max-width: 100%; min-height: 44px; border: 1px solid #8ea0b6; border-radius: .75rem; background: white; color: var(--vt-navy); padding: .7rem .9rem; }
+.vt-page :focus-visible, .vt-button:focus-visible, .vt-field:focus-visible { outline: 3px solid #0891b2; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-page *, .vt-page *::before, .vt-page *::after, .vt-button { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
 /* 3D Flip Card Styles */
 .perspective-1000 {
   perspective: 1000px;

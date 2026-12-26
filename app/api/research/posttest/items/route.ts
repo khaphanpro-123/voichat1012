@@ -34,10 +34,9 @@ export async function GET(req: NextRequest) {
 
   const form = new URL(req.url).searchParams.get("form") ?? "immediate";
 
-  // LLT-strict: reject unknown form values (pinned gap from Ngày 10, fixed Ngày 13)
-  if (!["immediate", "delayed"].includes(form)) {
+  if (form !== "immediate" && form !== "delayed") {
     return NextResponse.json(
-      { success: false, message: `Invalid form value: "${form}". Must be "immediate" or "delayed".` },
+      { success: false, message: "Invalid posttest form" },
       { status: 400 },
     );
   }
@@ -97,3 +96,4 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
