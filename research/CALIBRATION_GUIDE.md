@@ -110,7 +110,7 @@ Each item is scored on **4 rubric dimensions, each 0–2**:
 ### ICC analysis (Ngày 39–40):
 - Human rater 1 and human rater 2 each score the calibration set independently.
 - LLM scores are compared against the human mean.
-- Intraclass Correlation Coefficient (ICC[2,1] two-way mixed, absolute agreement) ≥ 0.70 is required.
+- Calculate the pre-specified operational ICC(2,1) formula (two-way random-effects, absolute agreement, single measure) on LLM total versus the mean of two named teachers. Also report the separate human–human ICC. The LLM and a two-teacher mean are fixed, unequal scoring methods, so this numerical check does not establish agreement among exchangeable random raters. The protocol owner/statistician must confirm the estimand and threshold before using LLM scores as a primary outcome; a script PASS alone is insufficient.
 - If ICC < 0.70: diagnose which dimension drives disagreement, run a second calibration session.
 
 ---
@@ -130,3 +130,18 @@ Each item is scored on **4 rubric dimensions, each 0–2**:
 
 Questions about scoring: contact PI before scoring to avoid systematic disagreements.
 IRB protocol number: [pending — fill before pilot].
+
+## Local scoring interface
+
+The admin page `/admin/research/calibration` can read a **pre-frozen** JSON manifest
+`{"rubricVersion":"ct-0-8-v1","frozenAt":"...","items":[{"testResultId":"...","itemId":"...","prompt":"...","response":"...","targetWord":"..."}]}`.
+Each teacher opens this manifest separately, scores four 0–2 dimensions without
+seeing LLM scores, and downloads a distinct teacher JSON. The coordinator loads
+the manifest, both teacher files and the authorized `judgescores.json` export.
+All files stay in the browser; the page makes no model or database request.
+It reports the same ICC formula as `research/judge_icc.py`, but its displayed
+status is only a mechanical check. For a reproducible record, run
+`research/calibrate_llm_judge.py` on the same frozen files in restricted storage.
+The app does not prove that teachers were blinded, that a manifest was actually
+frozen before scoring, or that the LLM model/version was authorized. Do not
+place learner responses or identifiers in Git, public Drive, or the web bundle.

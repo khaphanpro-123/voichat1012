@@ -6,6 +6,21 @@ rater calibration took place.
 
 ## Input contract
 
+For two independent teacher files and a pre-frozen item manifest, use the
+browser-local `/admin/research/calibration` interface and verify the result
+offline with `calibrate_llm_judge.py`. The manifest contains learner responses
+and must remain in restricted study storage. The browser interface neither
+uploads files nor calls an LLM. The CLI checks full rubric scores, identical
+item keys, distinct teacher IDs, a single LLM model ID and the 40-item gate;
+it cannot establish human independence, blinding, true manifest freeze or
+research authorization.
+
+```powershell
+python research/calibrate_llm_judge.py --manifest private/manifest.json `
+  --teacher-a private/teacher-a.json --teacher-b private/teacher-b.json `
+  --llm-export private/judgescores.json --out private/calibration-report.json
+```
+
 First export the isolated research database with `export_logs.py`. The tool
 expects its `judgescores.json` array and uses only rows where
 `isCalibrationItem` is exactly `true`. Each `(testResultId, itemId)` must have:
