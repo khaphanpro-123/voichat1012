@@ -33,7 +33,7 @@ import os
 from datetime import datetime
 
 REVIEW_FIELDS = [
-    "participant", "word", "condition", "schedulerVersion", "weightsVersion",
+    "participant", "vocabularyId", "word", "condition", "schedulerVersion", "weightsVersion",
     "sessionId", "deltaDays", "serverDeltaDays", "retrievalType", "recall",
     "taskPolicyVersion", "heuristicRetrievalType", "explorationEpsilon",
     "explorationDraw", "explorationSelected", "explorationEligibleTypes",
@@ -92,6 +92,7 @@ def main():
 
         rows.append({
             "participant": pid,
+            "vocabularyId": r.get("vocabularyId"),
             "word": r.get("word"),
             "condition": r.get("condition"),
             "schedulerVersion": r.get("schedulerVersion"),
@@ -143,6 +144,7 @@ def main():
             "participantCode": pcode,   # ok to keep — already anonymous
             "condition": p.get("condition"),
             "cefrLevel": p.get("cefrLevel"),
+            "ageGroup": p.get("ageGroup"),
             "stratum": p.get("stratum"),
             "pretestScore": p.get("pretestScore"),
             "enrolledAt": iso(p.get("enrolledAt")),

@@ -36,6 +36,13 @@ export interface SessionContext {
   scheduler: SchedulerName;
   /** Optional forced d — used by pilot experiments and the ε-exploration path (see Ngày 38). */
   epsilonExplore?: boolean;
+  /**
+   * Optional constraint on the servable retrieval types — used by the
+   * ACIS/RPTS live policy (RPTS target "R" → [0,1], "P" → [2,3]). When set,
+   * both the heuristic choice and the ε-exploration draw are restricted to
+   * this pool. Empty/undefined → default CEFR eligibility.
+   */
+  allowedTypes?: RetrievalType[];
   /** Uniform random in [0,1] — inject from caller to keep this pure. */
   rand?: () => number;
 }
@@ -55,6 +62,22 @@ export interface TaskTypeDecision {
 
 function eligibleTypes(session: SessionContext): RetrievalType[] {
   return session.participantCefr === "A2" ? [0, 1, 2] : [0, 1, 2, 3];
+}
+
+/** Pool actually servable: CEFR eligibility ∩ optional allowedTypes constraint. */
+function servableTypes(session: SessionContext): RetrievalType[] {
+  const base = eligibleTypes(session);
+  if (!session.allowedTypes || session.allowedTypes.length === 0) return base;
+  const pool = base.filter((t) => session.allowedTypes!.includes(t));
+  return pool.length > 0 ? pool : base;
+}
+
+/** Snap a type into the servable pool — nearest index, ties go lower. */
+function clampToPool(t: RetrievalType, pool: RetrievalType[]): RetrievalType {
+  if (pool.includes(t)) return t;
+  return pool.reduce((best, cur) =>
+    Math.abs(cur - t) < Math.abs(best - t) ? cur : best,
+  );
 }
 
 function heuristicTaskType(item: ItemContext, session: SessionContext): RetrievalType {
@@ -82,7 +105,8 @@ function drawUnitInterval(rand: () => number): number {
  * reconstruct random exploration from later history.
  */
 export function decideTaskType(item: ItemContext, session: SessionContext): TaskTypeDecision {
-  const heuristicRetrievalType = heuristicTaskType(item, session);
+  const pool = servableTypes(session);
+  const heuristicRetrievalType = clampToPool(heuristicTaskType(item, session), pool);
   const epsilon = session.epsilonExplore ? DART_EXPLORATION_EPSILON : 0;
   if (epsilon === 0) {
     return { retrievalType: heuristicRetrievalType, heuristicRetrievalType, epsilon, explorationSelected: false };
@@ -92,7 +116,7 @@ export function decideTaskType(item: ItemContext, session: SessionContext): Task
   if (epsilonDraw >= epsilon) {
     return { retrievalType: heuristicRetrievalType, heuristicRetrievalType, epsilon, epsilonDraw, explorationSelected: false };
   }
-  const explorationEligibleTypes = eligibleTypes(session);
+  const explorationEligibleTypes = pool;
   const explorationSelectionDraw = drawUnitInterval(rand);
   const retrievalType = explorationEligibleTypes[Math.floor(explorationSelectionDraw * explorationEligibleTypes.length)];
   return {

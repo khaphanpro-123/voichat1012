@@ -33,3 +33,5 @@ research/__pycache__/
 .env.research
 dart_weights.json
 .venv/
+
+research/PILOT_ACCOUNTS.csv

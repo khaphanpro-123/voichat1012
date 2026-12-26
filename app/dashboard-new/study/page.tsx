@@ -373,6 +373,12 @@ export default function StudyPage() {
           else setWordIdx((i) => i + 1);
           return;
         }
+        if (r.status === 409 && j?.code === "acis_wait") {
+          // ACIS/RPTS policy mode: server says no due approved candidate —
+          // the session is complete, not an error.
+          setStatus("done");
+          return;
+        }
         if (!r.ok || !j?.decisionReceipt || !t?.prompt || ![0, 1, 2, 3].includes(t.retrievalType)) {
           throw new Error(j?.message || "Không nhận được nhiệm vụ học hợp lệ.");
         }

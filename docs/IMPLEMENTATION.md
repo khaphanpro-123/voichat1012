@@ -23,6 +23,35 @@
 - Blockers: ...
 -->
 
+### 2026-12-26 (tiếp 3) — Bộ công cụ vận hành nghiên cứu đầy đủ + Phụ lục E
+
+- Mới: `app/api/research/progress` (GET) + `app/research/progress/page.tsx` — trang tiến độ HS (streak, ngày học, từ đến hạn; blinding-safe, không trả condition); `app/api/research/withdraw` (POST) + nút rút lui 2 bước trên trang progress — đặt `dropoutAt`, idempotent giữ timestamp đầu.
+- Mới: `app/api/admin/research/participants` (JSON + `?format=csv`, lọc ageGroup/condition/cefr/withdrawn; KHÔNG export guardianName) và `app/api/admin/research/compliance` (time series active/enrolled/compliance 30 ngày); `app/admin/research/page.tsx` thêm 2 section: compliance table + roster 100 dòng + link CSV.
+- Mới: `research/cleanup_test_data.js` — xoá dữ liệu test theo participantCode trên mọi collection research (dry-run mặc định, `--apply`, `--pilot` ≤5 reviews, `--include-participants`); **đã chạy thật**: dọn 28 docs + 2 participant rows của P0001/P9901.
+- Mới: `research/generate_report.py` — đọc export → `research/reports/RUN_REPORT_<ts>.md` điền khung Bảng 7A (ageGroup×condition), tuân thủ/ngày, retrievalType balance, recall theo arm×d, Bảng 7B (DART vs HLR: α/AUC/Brier/ECE + LRT cluster-bootstrap khi ≥30 rows/nhánh), posttest theo arm. Đã chạy thử OK.
+- `research/export_logs.py`: thêm `vocabularyId` vào reviews + `ageGroup` vào participants (telemetry elapsedMs/responseTimeMs/sessionId đã có sẵn).
+- **ACIS/RPTS live**: `lib/researchLivePolicy.ts` (snapshot candidates → `acisDecide` WHAT + `rptsDecide` HOW → DecisionLog audit); `lib/retrievalTasks/session.ts` thêm `SessionContext.allowedTypes` (R→{0,1}, P→{2,3}, clamp heuristic + giới hạn ε-exploration); `app/api/research/schedule/route.ts` wire sau cờ `RESEARCH_ACIS_RPTS=true` + participant.ageGroup (mặc định TẮT — hành vi cũ giữ nguyên); study page xử lý 409 `acis_wait` = hết phiên.
+- Word: chèn **Phụ lục E. Hướng dẫn vận hành các công cụ nghiên cứu** (E.1–E.9 + Bảng E.1 tra cứu) vào bản `_v2.docx` (file gốc đang mở trong Word nên không ghi đè được — cần đóng Word rồi merge/đổi tên).
+- env.example: thêm block biến research (DART_RESEARCH_ENABLED, RESEARCH_SALT, RESEARCH_ACIS_RPTS…).
+- Test: Jest targeted xanh (schedule/review 15, retrievalTasks+exploration+acis+rpts 49+7 gồm 4 test allowedTypes mới). `tsc --noEmit` không lỗi ở file mới/sửa.
+- Blockers: ngưỡng ACIS/RPTS vẫn PROPOSAL chờ ký; Phụ lục E nằm ở file `_v2.docx` chờ merge vào bản chính.
+
+### 2026-12-26 (tiếp 2) — Deploy production + protocol thu thập dữ liệu theo giai đoạn
+
+- Đã deploy: merge `origin/main` (122 commits — protocol receipt/schedule mới hơn) vào nhánh research; port toàn bộ research routes sang `viettalk_research` DB; push `de60771`+`737c71c` → Vercel Ready. Env Vercel: `DART_RESEARCH_ENABLED=true`, `RESEARCH_SALT` (Production). Kill-switch middleware xác nhận: thiếu env → 404.
+- Verify production end-to-end: consent/pretest/posttest 200; login UI → study page policy mode → schedule→receipt→review→chấm server-side→câu tiếp. Tạo 20 tài khoản pilot (`research/create_pilot_users.js` → `research/PILOT_ACCOUNTS.csv`, gitignored); P0001 đã enrol arm B + 4 review test (loại khỏi phân tích).
+- **Protocol thu thập dữ liệu (đối chiếu khung DART–ACIS–RPTS)** — bản đầy đủ ở Phụ lục D của file Word bài báo; tóm tắt:
+  - GĐ1 Consent `/research/consent` (ageGroup + guardian) → `Participant` + `consentDocHash`.
+  - GĐ2 Pretest `/research/pretest` (20 MCQ) → `PretestSubmission` → cefrLevel/stratum (biến phân tầng + baseline).
+  - GĐ3 Enrol tự động → arm `sm2/hlr/dart` mù (label A/B/C) → `participantToken`.
+  - GĐ4 Học hàng ngày `/dashboard-new/study` ~20 lượt/phiên: `/api/research/schedule` (chọn từ đến hạn + retrievalType + ký `decisionReceipt`) → HS trả lời + tự chấm 0–5 → `/api/research/review` chấm server-side → `ReviewLog` + `ResearchDecisionReceipt` + `ResearchSm2State`/`ResearchTimingState`.
+    - WHEN = nextReviewDate/interval trong timing state (HLR half-life / DART weights / SM-2); WHAT = chọn từ trong 60 từ đã duyệt đến hạn; HOW = retrievalType 0–3 (`decideTaskType` + ε-exploration arm dart). `lib/acis.ts`/`lib/rpts.ts`/`decide` là proposal đã test, **chưa là live path**.
+  - GĐ5 Posttest tuần 8 (immediate) + tuần 10 (delayed) → `TestResult` + `JudgeScore` (LLM rubric) — biến phụ thuộc chính.
+  - GĐ6 Vận hành: Task Scheduler 02:30 `daily_export_dq.sh` → `export_logs.py` + `dq_check.py` (compliance ≥70% ngày học, attrition, weightsVersion, Δ-drift); backup + restore drill.
+  - GĐ7 Phân tích: `dart_model.py` (LRT cluster-bootstrap, DeLong, Brier, ECE) → RQ1; chính sách → RQ2–5; điền Bảng 7A/7B/7C mục 7 paper.
+- Test: Jest **500/500 PASS** sau merge (remote thêm ~67 tests; mocks cập nhật sang `researchDb`/`researchDbModels`).
+- Blockers: IRB review GUARDIAN_ADDENDUM/ASSENT; chốt ngưỡng ACIS/RPTS trước nghiên cứu chính; port ACIS/RPTS sang receipt protocol nếu cần đúng đặc tả WHEN/WHAT/HOW làm biến can thiệp.
+
 ### 2026-12-26 (tiếp) — Consent 4 nhóm tuổi + study page wire decide + vá test suite
 
 - Đã làm:

@@ -9,6 +9,12 @@ import { generateRetrievalTask } from "@/lib/retrievalTaskGenerator";
 import { getVersionStamp, hashPrompt } from "@/lib/researchVersion";
 import { issueResearchDecisionReceipt } from "@/lib/researchDecisionReceipt";
 import { sanitiseForClient } from "@/lib/experimentBlinding";
+import {
+  runLiveWhatHowPolicy,
+  logLivePolicyDecisions,
+} from "@/lib/researchLivePolicy";
+import type { AgeGroupId } from "@/lib/acis";
+import type { RetrievalType } from "@/lib/retrievalTasks/types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,9 +41,6 @@ export async function POST(req: NextRequest) {
   }
   if (!body || typeof body.vocabularyId !== "string") return badRequest("vocabularyId required");
 
-  const word = getWordById(body.vocabularyId);
-  if (!word || word.pilotStatus === "removed") return badRequest("Unknown or inactive study word", 404);
-
   try {
     await connectResearchDB();
     const {
@@ -46,6 +49,7 @@ export async function POST(req: NextRequest) {
       ResearchDecisionReceipt,
       ResearchSm2State,
       ResearchTimingState,
+      DecisionLog,
     } = await getResearchModels();
     const participant = await Participant.findOne({ participantCode }).lean();
     if (!participant) return badRequest("Unknown participant", 403);
@@ -56,6 +60,42 @@ export async function POST(req: NextRequest) {
       console.error(`[research/schedule] invalid stored condition for ${participantCode}`);
       return badRequest("Participant scheduling is unavailable", 403);
     }
+
+    // ---- ACIS/RPTS live policy (WHAT + HOW) --------------------------------
+    // Enabled only when RESEARCH_ACIS_RPTS=true AND the participant has an
+    // ageGroup (RPTS needs it for Q^ok). When off, the client's vocabularyId
+    // is honoured exactly as before.
+    const policyEnabled =
+      process.env.RESEARCH_ACIS_RPTS === "true" &&
+      typeof (participant as any).ageGroup === "string";
+
+    let word: ReturnType<typeof getWordById>;
+    let allowedTypes: RetrievalType[] | undefined;
+    let policyResult: Awaited<ReturnType<typeof runLiveWhatHowPolicy>> | null = null;
+
+    if (policyEnabled) {
+      policyResult = await runLiveWhatHowPolicy({
+        models: { ReviewLog, ResearchSm2State, ResearchTimingState, DecisionLog },
+        participantCode,
+        condition,
+        ageGroup: (participant as any).ageGroup as AgeGroupId,
+      });
+      if (!policyResult.word) {
+        // ACIS "wait": no due approved candidate — end the session cleanly.
+        return NextResponse.json(
+          { success: false, code: "acis_wait", message: "No study items are due right now" },
+          { status: 409 },
+        );
+      }
+      word = policyResult.word;
+      allowedTypes = policyResult.allowedTypes;
+    } else {
+      word = getWordById(body.vocabularyId);
+      if (!word || word.pilotStatus === "removed") {
+        return badRequest("Unknown or inactive study word", 404);
+      }
+    }
+    if (!word) return badRequest("No study word available", 409);
 
     const now = new Date();
     // A receipt is a lease on a task, not an unbounded token mint. Close only
@@ -129,6 +169,8 @@ export async function POST(req: NextRequest) {
         // ε exploration belongs only to the DART arm; it is logged by the
         // receipt decision and is never controllable by the client.
         epsilonExplore: condition === "dart",
+        // RPTS HOW-constraint (only set when RESEARCH_ACIS_RPTS is on).
+        allowedTypes,
       },
     );
 
@@ -162,6 +204,24 @@ export async function POST(req: NextRequest) {
       expiresAt: receipt.expiresAt,
       isActive: true,
     });
+
+    // Audit trail for the WHAT/HOW decisions (bản thảo §5.2/§5.3). Written
+    // AFTER the receipt so a failed receipt doesn't leave orphan decisions;
+    // a missing DecisionLog row is recoverable, a receipt without its audit
+    // context is not.
+    if (policyResult) {
+      try {
+        await logLivePolicyDecisions({
+          models: { ReviewLog, ResearchSm2State, ResearchTimingState, DecisionLog },
+          participantCode,
+          result: policyResult,
+          vocabularyId: word.id,
+        });
+      } catch (logErr) {
+        // Audit write failure must not block the study task — log loudly.
+        console.error("[research/schedule] DecisionLog write failed", logErr);
+      }
+    }
 
     // Do not include condition, scheduler version, weights version, or task
     // generation diagnostics in the participant response.

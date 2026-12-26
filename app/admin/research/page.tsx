@@ -40,13 +40,46 @@ interface OverviewData {
   weights: Array<{ version: string; count: number }>;
 }
 
-async function fetchOverview(): Promise<OverviewData | null> {
+interface ParticipantRow {
+  participantCode: string;
+  condition: string;
+  cefrLevel: string;
+  ageGroup: string;
+  stratum: string;
+  enrolledAt: string;
+  pretestScore: number;
+  dropoutAt: string;
+  daysActive: number;
+  totalReviews: number;
+  lastActiveAt: string;
+}
+
+interface ComplianceDay {
+  date: string;
+  activeLearners: number;
+  reviews: number;
+  enrolledToDate: number;
+  compliance: number | null;
+}
+
+interface ParticipantsData {
+  success: boolean;
+  count: number;
+  participants: ParticipantRow[];
+}
+
+interface ComplianceData {
+  success: boolean;
+  days: ComplianceDay[];
+}
+
+async function fetchJson<T>(path: string): Promise<T | null> {
   try {
     const h = headers();
     const host = h.get("host");
     const proto = h.get("x-forwarded-proto") ?? "http";
     const base = host ? `${proto}://${host}` : "";
-    const res = await fetch(`${base}/api/admin/research/overview`, {
+    const res = await fetch(`${base}${path}`, {
       cache: "no-store",
       headers: { cookie: h.get("cookie") ?? "" },
     });
@@ -55,6 +88,10 @@ async function fetchOverview(): Promise<OverviewData | null> {
   } catch {
     return null;
   }
+}
+
+async function fetchOverview(): Promise<OverviewData | null> {
+  return fetchJson<OverviewData>("/api/admin/research/overview");
 }
 
 function fmtDate(iso?: string) {
@@ -69,7 +106,11 @@ function daysSince(iso?: string): string {
 }
 
 export default async function ResearchDashboardPage() {
-  const data = await fetchOverview();
+  const [data, participants, compliance] = await Promise.all([
+    fetchOverview(),
+    fetchJson<ParticipantsData>("/api/admin/research/participants"),
+    fetchJson<ComplianceData>("/api/admin/research/compliance?days=30"),
+  ]);
 
   if (!data) {
     return (
@@ -204,6 +245,98 @@ export default async function ResearchDashboardPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      {/* Compliance time series */}
+      <section>
+        <h2 className="text-lg font-medium mb-3">
+          Tuân thủ theo ngày (30 ngày) — ngưỡng nghiên cứu ≥70%
+        </h2>
+        {!compliance || compliance.days.every((d) => d.enrolledToDate === 0) ? (
+          <p className="text-gray-500 text-sm">Chưa có dữ liệu</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs border">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="text-left p-1.5 border">Ngày</th>
+                  <th className="text-right p-1.5 border">Active</th>
+                  <th className="text-right p-1.5 border">Enrolled</th>
+                  <th className="text-right p-1.5 border">Compliance</th>
+                  <th className="text-right p-1.5 border">Reviews</th>
+                </tr>
+              </thead>
+              <tbody>
+                {compliance.days.slice(-14).map((d) => (
+                  <tr key={d.date} className={`border-t ${d.compliance !== null && d.compliance < 0.7 ? "bg-yellow-50" : ""}`}>
+                    <td className="p-1.5 border font-mono">{d.date}</td>
+                    <td className="text-right p-1.5 border">{d.activeLearners}</td>
+                    <td className="text-right p-1.5 border">{d.enrolledToDate}</td>
+                    <td className="text-right p-1.5 border">
+                      {d.compliance === null ? "—" : `${(d.compliance * 100).toFixed(0)}%`}
+                    </td>
+                    <td className="text-right p-1.5 border">{d.reviews}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-gray-400 mt-1">Hiển thị 14 ngày gần nhất trong cửa sổ 30 ngày.</p>
+          </div>
+        )}
+      </section>
+
+      {/* Participant roster */}
+      <section>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-3">
+          Danh sách người tham gia ({participants?.count ?? 0})
+          <a
+            href="/api/admin/research/participants?format=csv"
+            className="text-xs font-normal text-blue-600 underline"
+          >
+            Tải CSV
+          </a>
+        </h2>
+        {!participants || participants.participants.length === 0 ? (
+          <p className="text-gray-500 text-sm">Chưa có ai enrol</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs border">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="text-left p-1.5 border">Mã</th>
+                  <th className="text-left p-1.5 border">Nhánh</th>
+                  <th className="text-left p-1.5 border">CEFR</th>
+                  <th className="text-left p-1.5 border">Nhóm tuổi</th>
+                  <th className="text-right p-1.5 border">Pretest</th>
+                  <th className="text-right p-1.5 border">Reviews</th>
+                  <th className="text-right p-1.5 border">Ngày học</th>
+                  <th className="text-left p-1.5 border">Enrol</th>
+                  <th className="text-left p-1.5 border">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {participants.participants.slice(0, 100).map((p) => (
+                  <tr key={p.participantCode} className="border-t">
+                    <td className="p-1.5 border font-mono">{p.participantCode}</td>
+                    <td className="p-1.5 border font-mono">{p.condition}</td>
+                    <td className="p-1.5 border">{p.cefrLevel}</td>
+                    <td className="p-1.5 border">{p.ageGroup || "—"}</td>
+                    <td className="text-right p-1.5 border">{p.pretestScore}</td>
+                    <td className="text-right p-1.5 border">{p.totalReviews}</td>
+                    <td className="text-right p-1.5 border">{p.daysActive}</td>
+                    <td className="p-1.5 border">{fmtDate(p.enrolledAt)}</td>
+                    <td className="p-1.5 border">
+                      {p.dropoutAt ? <span className="text-red-600">withdrawn</span> : "active"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {participants.participants.length > 100 && (
+              <p className="text-xs text-gray-400 mt-1">Hiển thị 100/{participants.count} — dùng CSV cho đầy đủ.</p>
+            )}
           </div>
         )}
       </section>
