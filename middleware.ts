@@ -10,6 +10,10 @@ export async function middleware(request: NextRequest) {
   // approved, isolated research deployment enables them.
   const isResearchApi =
     pathname === "/api/research" || pathname.startsWith("/api/research/")
+  const isResearchAdminApi =
+    pathname === "/api/admin/research" || pathname.startsWith("/api/admin/research/")
+  const isResearchAdminPage =
+    pathname === "/admin/research" || pathname.startsWith("/admin/research/")
   const isExperimentalSchedulerApi =
     pathname === "/api/dart" || pathname.startsWith("/api/dart/") ||
     pathname === "/api/carts" || pathname.startsWith("/api/carts/")
@@ -18,7 +22,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/dashboard-new/study" || pathname.startsWith("/dashboard-new/study/")
 
   if (
-    (isResearchApi || isExperimentalSchedulerApi || isResearchPage) &&
+    (isResearchApi || isResearchAdminApi || isResearchAdminPage || isExperimentalSchedulerApi || isResearchPage) &&
     process.env.DART_RESEARCH_ENABLED !== "true"
   ) {
     return NextResponse.json({ success: false, message: "Not found" }, { status: 404 })
@@ -69,6 +73,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/api/research/:path*",
+    "/api/admin/research/:path*",
     "/api/dart/:path*",
     "/api/carts/:path*",
     "/research/:path*",

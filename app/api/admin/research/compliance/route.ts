@@ -11,15 +11,18 @@
 // present: a participant who withdrew mid-study stops counting the day
 // AFTER their dropoutAt).
 //
-// Admin-only via middleware.
+// Admin-only via route-level requireResearchAdmin; middleware adds default-off defense.
 
 import { NextRequest, NextResponse } from "next/server";
+import { requireResearchAdmin } from "@/lib/researchAdminAuth";
 import { connectResearchDB } from "@/lib/researchDb";
 import { getResearchModels } from "@/lib/researchDbModels";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const denied = await requireResearchAdmin(req);
+  if (denied) return denied;
   try {
     await connectResearchDB();
     const { Participant, ReviewLog } = await getResearchModels();

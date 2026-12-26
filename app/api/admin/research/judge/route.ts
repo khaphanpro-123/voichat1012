@@ -4,11 +4,12 @@
 // GET  — list pending items (contextTransfer items with no LLM JudgeScore yet)
 // POST — judge one item (or batch) by testResultId + itemId
 //
-// Admin-gated via middleware (role === "admin").
+// Admin-gated by route-level requireResearchAdmin; middleware adds default-off defense.
 // The LLM judge runs synchronously here (not queued) — each call takes ~2-5s.
 // For bulk grading, call POST with { batch: true } to grade all pending items.
 
 import { NextRequest, NextResponse } from "next/server";
+import { requireResearchAdmin } from "@/lib/researchAdminAuth";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { runLLMJudge } from "@/lib/llmJudge";
 import { CONTEXT_TRANSFER_ITEMS } from "@/lib/posttestBuilder";
@@ -20,7 +21,9 @@ const CT_ITEM_MAP = Object.fromEntries(
 );
 
 // ── GET: list pending items ────────────────────────────────────────────────────
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
+  const denied = await requireResearchAdmin(req);
+  if (denied) return denied;
   const { TestResult, JudgeScore } = await getResearchModels();
 
   // Find all TestResults that have context_transfer items
@@ -68,6 +71,13 @@ export async function GET(_req: NextRequest) {
 
 // ── POST: run LLM judge ───────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
+  const denied = await requireResearchAdmin(req);
+  if (denied) return denied;
+  // Scoring learner text can invoke a paid external provider. Both the study
+  // policy and a separate judge approval must be explicit for each deployment.
+  if (process.env.PAID_AI_DISABLED !== "false" || process.env.RESEARCH_LLM_JUDGE_ENABLED !== "true") {
+    return NextResponse.json({ success: false, message: "LLM judging is disabled" }, { status: 403 });
+  }
   const { TestResult, JudgeScore } = await getResearchModels();
 
   let body: { testResultId?: string; itemId?: string; batch?: boolean };

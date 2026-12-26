@@ -2,5 +2,10 @@
 .next/
 node_modules/
 .git/
+.env*
+uploads/
+research/data/
+research/backups/
+research/reports/
 *.md
 !README.md

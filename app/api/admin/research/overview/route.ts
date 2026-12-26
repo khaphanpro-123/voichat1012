@@ -1,7 +1,7 @@
 // app/api/admin/research/overview/route.ts
 //
 // Aggregated view for the researcher dashboard (Ngày 20).
-// Server-side only; admin gate enforced by middleware.ts (role === "admin").
+// Server-side only; admin gate enforced by route-level requireResearchAdmin.
 //
 // Returns:
 //   - per-arm counts (enrolled, active-7d, dropped)
@@ -15,13 +15,16 @@
 // researcher, not the participant. Do not import experimentBlinding here.
 
 import { NextRequest, NextResponse } from "next/server";
+import { requireResearchAdmin } from "@/lib/researchAdminAuth";
 import { getResearchModels } from "@/lib/researchDbModels";
 
 export const dynamic = "force-dynamic";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
+  const denied = await requireResearchAdmin(req);
+  if (denied) return denied;
   try {
     const { Participant, ReviewLog } = await getResearchModels();
 

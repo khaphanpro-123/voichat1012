@@ -5,7 +5,7 @@
 // GET /api/admin/research/participants?format=csv → CSV download
 // GET /api/admin/research/participants?ageGroup=g7_9&condition=dart → filters
 //
-// Admin-only (middleware gates /api/admin/* to role === "admin").
+// Admin-only via route-level requireResearchAdmin; middleware adds default-off defense.
 // This endpoint MAY expose real condition names and ageGroup — it is for the
 // researcher, never proxied to participants.
 //
@@ -14,6 +14,7 @@
 // guardian consent exists (guardianConsentSignedAt), not who signed.
 
 import { NextRequest, NextResponse } from "next/server";
+import { requireResearchAdmin } from "@/lib/researchAdminAuth";
 import { connectResearchDB } from "@/lib/researchDb";
 import { getResearchModels } from "@/lib/researchDbModels";
 
@@ -28,6 +29,8 @@ function iso(v: any) {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await requireResearchAdmin(req);
+  if (denied) return denied;
   try {
     await connectResearchDB();
     const { Participant } = await getResearchModels();
