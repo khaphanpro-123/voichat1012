@@ -13,6 +13,12 @@ export interface IParticipant extends Document {
   userId?: string;                   // liên kết nội bộ (đã salted-hash) để join log
   condition: "sm2" | "hlr" | "dart";
   cefrLevel: "A2" | "B1" | "B2";
+  /** Nhóm tuổi theo bản thảo DART-ACIS-RPTS (tùy chọn — bắt buộc cho policy endpoint). */
+  ageGroup?: "g7_9" | "g11_12" | "g15_16" | "g18_19";
+  /** Thông tin người giám hộ — CHỈ cho nhóm vị thành niên (g7_9, g11_12, g15_16). */
+  guardianName?: string;
+  guardianRelationship?: string;
+  guardianConsentSignedAt?: Date;
   stratum: string;                   // khối tầng dùng khi assign (vd "B1")
   enrolledAt: Date;
   consentSignedAt: Date;
@@ -36,6 +42,10 @@ const ParticipantSchema = new Schema<IParticipant>({
   userId: { type: String, index: { unique: true, sparse: true } },
   condition: { type: String, enum: ["sm2", "hlr", "dart"], required: true, index: true },
   cefrLevel: { type: String, enum: ["A2", "B1", "B2"], required: true },
+  ageGroup: { type: String, enum: ["g7_9", "g11_12", "g15_16", "g18_19"] },
+  guardianName: { type: String },
+  guardianRelationship: { type: String },
+  guardianConsentSignedAt: { type: Date },
   stratum: { type: String, required: true, index: true },
   enrolledAt: { type: Date, required: true, default: () => new Date() },
   consentSignedAt: { type: Date, required: true },

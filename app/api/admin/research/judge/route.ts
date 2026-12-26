@@ -9,9 +9,7 @@
 // For bulk grading, call POST with { batch: true } to grade all pending items.
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import TestResult from "@/app/models/TestResult";
-import JudgeScore from "@/app/models/JudgeScore";
+import { getResearchModels } from "@/lib/researchDbModels";
 import { runLLMJudge } from "@/lib/llmJudge";
 import { CONTEXT_TRANSFER_ITEMS } from "@/lib/posttestBuilder";
 
@@ -23,7 +21,7 @@ const CT_ITEM_MAP = Object.fromEntries(
 
 // ── GET: list pending items ────────────────────────────────────────────────────
 export async function GET(_req: NextRequest) {
-  await connectDB();
+  const { TestResult, JudgeScore } = await getResearchModels();
 
   // Find all TestResults that have context_transfer items
   const results = await TestResult.find({
@@ -70,7 +68,7 @@ export async function GET(_req: NextRequest) {
 
 // ── POST: run LLM judge ───────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
-  await connectDB();
+  const { TestResult, JudgeScore } = await getResearchModels();
 
   let body: { testResultId?: string; itemId?: string; batch?: boolean };
   try {

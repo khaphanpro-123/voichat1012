@@ -14,9 +14,7 @@
 //   6. Return auto scores; contextTransfer score updates later when judge runs
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import TestResult from "@/app/models/TestResult";
-import Participant from "@/app/models/Participant";
+import { getResearchModels } from "@/lib/researchDbModels";
 import {
   buildRecallItems, buildClozeItems, buildContextTransferItems,
   scorePosttest, computeTotalScore, FORM_VERSION, PosttestAnswers,
@@ -58,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await connectDB();
+    const { TestResult, Participant } = await getResearchModels();
 
     // 1. Confirm participant is enrolled and active
     const participant = await Participant.findOne({ participantCode }).lean();

@@ -23,6 +23,30 @@
 - Blockers: ...
 -->
 
+### 2026-12-26 (tiếp) — Consent 4 nhóm tuổi + study page wire decide + vá test suite
+
+- Đã làm:
+  - `app/research/consent/page.tsx`: chọn `ageGroup` 4 nhóm; nhóm minor bắt buộc guardian name/relationship; consent text hash bao gồm GUARDIAN_ADDENDUM + ASSENT riêng theo độ tuổi (g7_9/g11_12/g15_16, song ngữ đơn giản). `g18_19` ký consent gốc.
+  - `app/research/pretest/page.tsx`: forward `ageGroup`/guardian fields → `/api/research/enrol` (đã có từ phiên trước, xác nhận end-to-end).
+  - `app/dashboard-new/study/page.tsx`: thêm **policy mode** — participant có token thì mỗi lượt gọi `POST /api/research/decide` (WHEN→WHAT→HOW, ghi 3 DecisionLog), map RPTS target R/P → retrievalType tất định, build task từ word bank thật (definition/distractors/sentences); ACIS "wait" hoặc đủ 20 lượt → hết phiên. Demo mode (không token) giữ nguyên flow cũ. Offline policy-mode hiện thông báo chờ mạng, không fabricate.
+  - `lib/sentenceContextSelector.ts`: fix `detectVerb` chỉ biết tiếng Việt → thêm English auxiliaries/common verbs + hậu tố -ing/-ed (kèm stoplist); default `minSentenceWords` 5→3, `requireVerb` true→false để khớp spec test.
+  - `jest.config.js` + `__tests__/mocks/server-only.js`: stub `server-only` để suite async-upload chạy được trong Jest.
+  - `research/daily_export_dq.sh` (mới): wrapper export_logs.py → dq_check.py cho cron/Task Scheduler hằng ngày; output vào `research/data/export/` (gitignored).
+  - `research/restore_drill.sh` + `research/db_counts.js` (mới): restore drill Ngày 6 — mongorestore backup mới nhất vào DB tạm `<src>_restore_drill_<ts>`, đếm document 2 phía so khớp 100%, tự drop DB tạm khi PASS. **Cần cài MongoDB Database Tools (`mongorestore`) trước khi chạy.**
+  - `research/dq_check.py`: fix crash UnicodeEncodeError trên Windows console (cp1252 không encode emoji) — reconfigure stdout/stderr sang UTF-8.
+- Test: Jest full suite **433/433 PASS** (trước: 397 pass / 7 fail + async-upload không load được). `tsc --noEmit` sạch ở mọi file đã sửa (repo còn lỗi cú pháp cũ ở `components/MediaLearningEnhanced.tsx`, `SmartDocumentExtractor.tsx`, `hooks/useErrorHandler.ts` — không liên quan). `daily_export_dq.sh` đã chạy end-to-end thật: export_logs → dq_check OK (exit 1 "no reviews exported" là ĐÚNG — research DB đang rỗng trước thu thập). `test_dq_check.py` PASS.
+- Đã chạy thật (2026-12-26): cài MongoDB Database Tools 100.14.0 vào `%LOCALAPPDATA%\MongoDB-Database-Tools\bin` (+user PATH); `backup_research_db.sh` → `research/backups/viettalk_research-20261226_155245.tar.gz`; **restore drill PASS** (6 collections khớp, DB tạm đã drop); `daily_export_dq.sh` end-to-end OK; **Task Scheduler `VietTalk-Research-DailyExportDQ`** chạy 02:30 hằng ngày qua `research/run_daily_export_dq.cmd`, log tại `research/data/export/cron.log`.
+- Fix phát sinh khi chạy thật: `db_counts.js` + inline drop trong `restore_drill.sh` cần `RESEARCH_DNS_SERVERS` (mạng chặn SRV); tên DB tạm rút còn `_rd<epoch>` để ≤38 bytes.
+- Blockers: ngưỡng ACIS/RPTS vẫn là proposal chờ duyệt; ASSENT/GUARDIAN_ADDENDUM là bản nháp cần rà soát IRB; policy mode cần `Participant.ageGroup` (participant enrol trước D-017 sẽ ăn 409 → UI hướng dẫn enrol lại).
+
+### 2026-12-26 — ACIS/RPTS policy layer + DecisionLog (D-017)
+
+- Đã làm: implement WHAT (ACIS) và HOW (RPTS) theo đặc tả bản thảo 4 nhóm tuổi; endpoint `/api/research/decide` chạy WHEN→WHAT→HOW và ghi DecisionLog proposed; thêm `Participant.ageGroup`.
+- File mới: `lib/acis.ts`, `lib/rpts.ts`, `app/models/DecisionLog.ts`, `app/api/research/decide/route.ts`, `__tests__/acis.test.ts`, `__tests__/rpts.test.ts`.
+- File sửa: `app/models/Participant.ts` (+ageGroup), `docs/DECISIONS.md` (D-017).
+- Test: 17/17 PASS (acis + rpts). `tsc --noEmit` không lỗi ở file mới (repo có lỗi cú pháp cũ ở components/hooks không liên quan).
+- Blockers: ngưỡng RPTS/ACIS là proposal chờ duyệt; decide endpoint cần ageGroup trong hồ sơ participant; chưa wire vào UI học thật.
+
 ### 2026-08-09 — Tuần 2 batch: Ngày 11-13 + Amendment #A-002 + DeLong + UI DART Lab
 
 Batch lớn nhất từ đầu dự án. Đóng Ngày 11-13 sớm 5-6 ngày; xong toàn bộ vòng đời khoa học của một amendment (đề xuất → simulate → mitigate → ký); ship DeLong infra cho RQ1; iterate UI DART Lab 5 vòng theo phản hồi user.

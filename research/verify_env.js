@@ -17,6 +17,17 @@
 const path = require("path");
 const fs = require("fs");
 
+// Một số mạng chặn SRV query của mongodb+srv qua DNS mặc định
+// (querySrv ECONNREFUSED). Cho phép override qua env, vd:
+//   RESEARCH_DNS_SERVERS=8.8.8.8,1.1.1.1 node research/verify_env.js
+if (process.env.RESEARCH_DNS_SERVERS) {
+  try {
+    require("dns").setServers(process.env.RESEARCH_DNS_SERVERS.split(",").map((s) => s.trim()));
+  } catch (e) {
+    console.warn(`⚠️  RESEARCH_DNS_SERVERS ignored: ${e.message}`);
+  }
+}
+
 const envPath = path.join(__dirname, "..", ".env.research");
 if (!fs.existsSync(envPath)) {
   console.error(`❌ Không thấy ${envPath}`);

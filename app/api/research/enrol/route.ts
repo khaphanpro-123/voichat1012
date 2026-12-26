@@ -15,9 +15,7 @@
 // the pretest score is server-verifiable by re-scoring items.
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import Participant from "@/app/models/Participant";
-import PretestSubmission from "@/app/models/PretestSubmission";
+import { getResearchModels } from "@/lib/researchDbModels";
 import { assignCondition, LIVE_ARMS } from "@/lib/experimentAssignment";
 import { toOpaque } from "@/lib/experimentBlinding";
 import { issueParticipantToken } from "@/lib/participantAuth";
@@ -32,6 +30,11 @@ interface EnrolRequest {
   pretestSubmissionId: string;     // D-016: server-issued, verified server-side
   pretestScore?: number;           // deprecated; kept for backward-compat but overwritten by server
   pretestCompletedAt: string;      // ISO
+  // D-017: nhóm tuổi + người giám hộ (bản thảo 4 nhóm tuổi)
+  ageGroup?: "g7_9" | "g11_12" | "g15_16" | "g18_19";
+  guardianName?: string;
+  guardianRelationship?: string;
+  guardianConsentSignedAt?: string; // ISO
 }
 
 const PCODE = /^P\d{4}$/;
@@ -70,9 +73,29 @@ export async function POST(req: NextRequest) {
   ) {
     return bad("pretestCompletedAt must be a valid ISO date string");
   }
+  // D-017: nhóm tuổi — khuyến nghị bắt buộc (policy endpoint cần), nhưng không
+  // chặn enrol để tương thích flow cũ đang chạy.
+  const MINOR_GROUPS = new Set(["g7_9", "g11_12", "g15_16"]);
+  if (body.ageGroup !== undefined && !["g7_9", "g11_12", "g15_16", "g18_19"].includes(body.ageGroup)) {
+    return bad("ageGroup must be one of g7_9 | g11_12 | g15_16 | g18_19");
+  }
+  // Nhóm vị thành niên BẮT BUỘC có thông tin người giám hộ.
+  if (body.ageGroup && MINOR_GROUPS.has(body.ageGroup)) {
+    if (!body.guardianName?.trim() || !body.guardianRelationship?.trim()) {
+      return bad(
+        "Minor age groups require guardianName and guardianRelationship",
+      );
+    }
+    if (
+      typeof body.guardianConsentSignedAt !== "string" ||
+      Number.isNaN(new Date(body.guardianConsentSignedAt).getTime())
+    ) {
+      return bad("guardianConsentSignedAt must be a valid ISO date string");
+    }
+  }
 
   try {
-    await connectDB();
+    const { Participant, PretestSubmission } = await getResearchModels();
 
     // Idempotency: if this participant already enroled, return existing.
     const existing = await Participant.findOne({ participantCode: body.participantCode }).lean();
@@ -134,6 +157,15 @@ export async function POST(req: NextRequest) {
       consentDocHash: body.consentDocHash,
       pretestScore: verifiedPretestScore,  // D-016: server-verified
       pretestCompletedAt: new Date(body.pretestCompletedAt),
+      // D-017: nhóm tuổi + người giám hộ
+      ...(body.ageGroup ? { ageGroup: body.ageGroup } : {}),
+      ...(body.guardianName ? { guardianName: body.guardianName.trim() } : {}),
+      ...(body.guardianRelationship
+        ? { guardianRelationship: body.guardianRelationship.trim() }
+        : {}),
+      ...(body.guardianConsentSignedAt
+        ? { guardianConsentSignedAt: new Date(body.guardianConsentSignedAt) }
+        : {}),
     });
 
     // Mark submission consumed. Do it after Participant.create so a race that
@@ -160,7 +192,9 @@ export async function POST(req: NextRequest) {
     // race-loser client still gets its condition — otherwise the frontend can't
     // render the arm and the participant is silently stuck.
     if (err?.code === 11000) {
-      const winner = await Participant.findOne({ participantCode: body.participantCode }).lean();
+      // Participant is scoped inside try — re-resolve models for the catch path.
+      const { Participant: WinnerParticipant } = await getResearchModels();
+      const winner = await WinnerParticipant.findOne({ participantCode: body.participantCode }).lean();
       if (winner) {
         return NextResponse.json({
           success: true,

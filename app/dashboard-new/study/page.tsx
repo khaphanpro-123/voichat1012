@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "@/components/DashboardLayout";
+import ReviewCard from "@/components/research/ReviewCard";
 
 type RetrievalType = 0 | 1 | 2 | 3;
 
@@ -43,6 +44,16 @@ interface WordEntry {
   word: string;
   band?: string;      // CEFR band
   defVi?: string;     // Vietnamese gloss (only shown after answer)
+  // ── Trường đầy đủ từ /api/research/words (PublicWordEntry) — dùng trong
+  //    policy mode (decide-driven). Optional vì demo path chỉ có field tối thiểu.
+  cefrBand?: "B1" | "B2";
+  partOfSpeech?: string;
+  lemma?: string;
+  definition?: string;
+  viDefinition?: string;
+  distractors?: [string, string, string];
+  sentences?: string[];
+  collocations?: string[];
 }
 
 interface Task {
@@ -146,62 +157,9 @@ function BigButton({ onClick, disabled, children, color = "green", size = "md" }
   );
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// Task widgets — one per retrievalType. All look similar (blinding D-002).
-// ═════════════════════════════════════════════════════════════════════════════
-
-function TaskWidget({ task, onAnswer }: { task: Task; onAnswer: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
-
-  // MCQ: click a choice → auto-submit
-  if (task.retrievalType === 0 && task.options) {
-    return (
-      <div className="space-y-3">
-        {task.options.map((opt, i) => (
-          <button key={i} onClick={() => { setPicked(opt); onAnswer(opt); }}
-            disabled={picked !== null}
-            className="w-full text-left rounded-2xl p-4 transition-all hover:scale-[1.01] disabled:hover:scale-100"
-            style={{
-              background: picked === opt ? C.blueLight : "white",
-              border: `2px solid ${picked === opt ? C.blue : C.grayBorder}`,
-              boxShadow: `0 3px 0 ${picked === opt ? C.blueDark : C.grayBorder}`,
-            }}>
-            <span className="font-mono text-xs mr-3" style={{ color: C.grayText, opacity: 0.5 }}>{String.fromCharCode(65 + i)}.</span>
-            <span className="text-base font-medium" style={{ color: C.grayText }}>{opt}</span>
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  // Cloze / gen / paraphrase — text input
-  const placeholder =
-    task.retrievalType === 1 ? "Điền từ vào chỗ trống…" :
-    task.retrievalType === 2 ? "Viết 1 câu dùng từ này…" :
-    "Viết lại đoạn văn (2-3 câu)…";
-  const isLong = task.retrievalType === 3;
-
-  return (
-    <div className="space-y-3">
-      {isLong ? (
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
-          rows={5}
-          className="w-full rounded-2xl px-4 py-3 text-base"
-          style={{ border: `2px solid ${C.grayBorder}`, background: "white" }} />
-      ) : (
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
-          className="w-full rounded-2xl px-4 py-3 text-lg"
-          style={{ border: `2px solid ${C.grayBorder}`, background: "white" }} />
-      )}
-      <div className="text-right">
-        <BigButton onClick={() => onAnswer(text)} disabled={!text.trim()} color="green">
-          Nộp
-        </BigButton>
-      </div>
-    </div>
-  );
-}
+// Task rendering moved to components/research/ReviewCard.tsx (D-017 follow-up).
+// It handles all 4 retrievalTypes with the blinding-safe design from
+// research/mockups/review_ui_v1.html.
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Task fetcher & grader (simplified — real prod would call generateRetrievalTask)
@@ -229,6 +187,87 @@ function fabricateTaskFromWord(word: WordEntry, retrievalType: RetrievalType, we
     prompt: promptByType[retrievalType],
     options: optionsByType[retrievalType],
     expectedAnswer: retrievalType === 0 ? (word.defVi || "định nghĩa 1") : w,
+    weightsVersion,
+    featureVector,
+  };
+}
+
+// ── Policy-mode task builder ────────────────────────────────────────────────
+// Dùng dữ liệu THẬT của word bank (definition/distractors/sentences) thay vì
+// placeholder của fabricateTaskFromWord. retrievalType vẫn do RPTS→d mapping
+// quyết định; expectedAnswer phải khớp gradeAnswer():
+//   d=0 → expectedAnswer = definition (so khớp option đã chọn)
+//   d=1/2/3 → expectedAnswer = word (cloze exact/lev≤1, gen = chứa từ đích)
+
+/** Trần số lượt phục vụ trong một phiên policy-mode (exit criterion ~20). */
+const SESSION_CAP = 20;
+
+/** RPTS target "R"/"P" → retrievalType d ∈ {0..3}. Tất định theo số lượt đã
+ *  phục vụ trong phiên — cùng (item, lượt) luôn ra cùng d, audit được qua
+ *  ReviewLog.retrievalType. R → {0 MCQ, 1 Cloze}; P → {2 ConstrainedGen, 3 Para}. */
+function mapTargetToRetrievalType(target: "R" | "P", servedCount: number): RetrievalType {
+  const pool: RetrievalType[] = target === "P" ? [2, 3] : [0, 1];
+  return pool[servedCount % pool.length];
+}
+
+/** Thay occurrence đầu tiên của từ (hoặc lemma) trong câu bằng "____". */
+function blankOut(sentence: string, word: WordEntry): string {
+  const candidates = [word.word, word.lemma].filter(Boolean) as string[];
+  for (const c of candidates) {
+    const re = new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    if (re.test(sentence)) return sentence.replace(re, "____");
+  }
+  return sentence;
+}
+
+function buildTaskFromBank(
+  word: WordEntry,
+  retrievalType: RetrievalType,
+  weightsVersion: string,
+  featureVector: number[],
+  servedCount: number,
+): Task {
+  const w = word.word;
+  const def = word.definition ?? "";
+  const vi = word.viDefinition ?? word.defVi ?? "";
+  const s0 = word.sentences?.[0];
+  const s1 = word.sentences?.[1] ?? s0;
+
+  let prompt = "";
+  let options: string[] | undefined;
+  let expectedAnswer = w;
+
+  if (retrievalType === 0) {
+    // MCQ: 1 đúng (definition) + 3 distractor từ bank; xoay vị trí đáp án
+    // theo servedCount để tránh bias vị trí A.
+    const all = [def, ...(word.distractors ?? [])].filter(Boolean);
+    const shift = servedCount % Math.max(all.length, 1);
+    options = [...all.slice(shift), ...all.slice(0, shift)];
+    prompt = `"${w}" có nghĩa là gì?`;
+    expectedAnswer = def;
+    void vi; // gloss chỉ dùng sau khi trả lời — không đưa vào option
+  } else if (retrievalType === 1) {
+    prompt = s0
+      ? `Điền từ vào chỗ trống: "${blankOut(s0, word)}"`
+      : `Điền từ vào chỗ trống để hoàn thành câu có nghĩa với "${w}".`;
+  } else if (retrievalType === 2) {
+    const hint = word.collocations?.length
+      ? ` (gợi ý: ${word.collocations.slice(0, 3).join(", ")})`
+      : "";
+    prompt = `Viết một câu ngắn dùng từ "${w}"${hint}.`;
+  } else {
+    prompt = s1
+      ? `Viết lại đoạn văn sau bằng lời của bạn (2–3 câu), giữ ý chính: "${s1}"`
+      : `Viết lại một ý ngắn về "${w}" bằng lời của bạn.`;
+  }
+
+  return {
+    vocabularyId: word.id,
+    word: w,
+    retrievalType,
+    prompt,
+    options,
+    expectedAnswer,
     weightsVersion,
     featureVector,
   };
@@ -274,8 +313,11 @@ function levenshtein(a: string, b: string): number {
 
 export default function StudyPage() {
   const [participantToken, setParticipantToken] = useState<string | null>(null);
+  const [mode, setMode] = useState<"demo" | "policy" | null>(null);
   const [words, setWords] = useState<WordEntry[]>([]);
   const [wordIdx, setWordIdx] = useState(0);
+  const [servedCount, setServedCount] = useState(0);   // policy-mode: số lượt đã phục vụ
+  const wordCacheRef = useRef<Map<string, WordEntry>>(new Map());
   const [currentTask, setCurrentTask] = useState<Task | null>(null);
   const [taskStartTs, setTaskStartTs] = useState<number>(0);
   const [scheduledAt, setScheduledAt] = useState<string>("");
@@ -313,25 +355,22 @@ export default function StudyPage() {
   async function loadWords(token: string | null) {
     setStatus("loading"); setError(null);
     try {
-      // Dev / demo fallback if no token — synthetic word list of 20 for exit criterion demo
-      if (!token) {
-        setWords(Array.from({ length: 20 }, (_, i) => ({
-          id: `demo-w-${String(i).padStart(3, "0")}`,
-          word: DEMO_WORDS[i % DEMO_WORDS.length],
-          band: i % 2 === 0 ? "B1" : "B2",
-          defVi: DEMO_DEF_VI[i % DEMO_DEF_VI.length],
-        })));
+      // Policy mode (D-017): participant có token → item do /api/research/decide
+      // chọn (WHEN→WHAT→HOW + DecisionLog), không dùng list cố định.
+      if (token) {
+        setMode("policy");
         setStatus("ready");
         return;
       }
-      const r = await fetch("/api/research/words", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = await r.json();
-      const list = (j.words ?? []).slice(0, 20);
-      setWords(list);
-      setStatus(list.length > 0 ? "ready" : "done");
+      setMode("demo");
+      // Dev / demo fallback — synthetic word list of 20 for exit criterion demo
+      setWords(Array.from({ length: 20 }, (_, i) => ({
+        id: `demo-w-${String(i).padStart(3, "0")}`,
+        word: DEMO_WORDS[i % DEMO_WORDS.length],
+        band: i % 2 === 0 ? "B1" : "B2",
+        defVi: DEMO_DEF_VI[i % DEMO_DEF_VI.length],
+      })));
+      setStatus("ready");
     } catch (e: any) {
       setError(e.message);
       setStatus("idle");
@@ -412,12 +451,113 @@ export default function StudyPage() {
     setFeedback(null);
   }, [participantToken, online]);
 
-  // Auto-fetch task when we advance to a new word
+  // ── Policy mode: WHEN→WHAT→HOW qua /api/research/decide (D-017) ──────
+  // Mỗi lượt gọi decide ghi 3 DecisionLog (WHEN/WHAT/HOW). ACIS trả "wait"
+  // khi không còn mục đến hạn → kết thúc phiên. RPTS trả target R/P → map
+  // tất định sang retrievalType d.
+  const serveNext = useCallback(async () => {
+    if (!participantToken) return;
+    setError(null);
+    const sched = new Date().toISOString();
+    setScheduledAt(sched);
+
+    let decision: any;
+    try {
+      const r = await fetch("/api/research/decide", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: `Bearer ${participantToken}`,
+          "x-session-id": sessionId,
+        },
+        body: JSON.stringify({}),
+      });
+      const j = await r.json().catch(() => null);
+      if (r.status === 409) {
+        // Thiếu ageGroup — hồ sơ enrol chưa đủ cho policy endpoint.
+        setError("Hồ sơ nghiên cứu chưa đầy đủ (thiếu nhóm tuổi). Vui lòng enrol lại qua /research/consent.");
+        setStatus("idle");
+        return;
+      }
+      if (!r.ok || !j?.success) throw new Error(j?.message ?? `HTTP ${r.status}`);
+      decision = j;
+    } catch (e: any) {
+      setError(e.message ?? "Không nhận được quyết định học tập.");
+      return; // giữ status ready — effect sẽ không retry vì currentTask vẫn null?
+      // NOTE: effect deps không đổi → không loop. User bấm thử lại bằng nút.
+    }
+
+    // ACIS "wait": không còn mục đến hạn → hết phiên.
+    if (decision.what?.action !== "select" || !decision.what.selected) {
+      setStatus("done");
+      return;
+    }
+
+    const itemId: string = decision.what.selected.itemId;
+    const target: "R" | "P" = decision.how?.target === "P" ? "P" : "R";
+    const rt = mapTargetToRetrievalType(target, servedCount);
+
+    // Lấy WordEntry đầy đủ (cache theo itemId; fetch ?ids= khi miss).
+    let word = wordCacheRef.current.get(itemId);
+    if (!word) {
+      try {
+        const r = await fetch(`/api/research/words?ids=${encodeURIComponent(itemId)}`, {
+          headers: { Authorization: `Bearer ${participantToken}` },
+        });
+        const j = await r.json();
+        word = (j.words ?? [])[0] as WordEntry | undefined;
+        if (word) wordCacheRef.current.set(itemId, word);
+      } catch { /* rơi xuống fallback bên dưới */ }
+    }
+    if (!word) {
+      setError(`Không tải được dữ liệu từ ${itemId}.`);
+      return;
+    }
+
+    // Provenance: gọi dart/schedule để lấy weightsVersion + featureVector
+    // (retrievalType do RPTS quyết định — bỏ qua nextRetrievalType của DART).
+    let weightsVersion = "default";
+    let featureVector = [1, 0.4, 0.5, 0.5, 0.2, 0.5];
+    try {
+      const r = await fetch("/api/dart/schedule", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          vocabularyId: itemId,
+          userId: participantToken,
+          quality: 4,
+          lastRetrievalType: rt,
+        }),
+      });
+      const j = r.ok ? await r.json() : null;
+      weightsVersion = j?.weightsVersion ?? "default";
+      featureVector = j?.features?.featureVector ?? featureVector;
+    } catch { /* offline — vẫn phục vụ với default provenance */ }
+
+    const task = buildTaskFromBank(word, rt, weightsVersion, featureVector, servedCount);
+    setCurrentTask(task);
+    setTaskStartTs(performance.now());
+    setFeedback(null);
+  }, [participantToken, sessionId, servedCount]);
+
+  // Auto-fetch task: demo → list cố định; policy → decide mỗi lượt.
   useEffect(() => {
-    if (status === "ready" && wordIdx < words.length) {
+    if (status !== "ready") return;
+    if (mode === "demo" && wordIdx < words.length && !currentTask && !feedback) {
       fetchNextTask(words[wordIdx]);
     }
-  }, [wordIdx, status, words, fetchNextTask]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wordIdx, status, mode, words, currentTask, feedback]);
+
+  useEffect(() => {
+    if (
+      mode === "policy" && status === "ready" &&
+      !currentTask && !feedback && servedCount < SESSION_CAP && online
+    ) {
+      serveNext();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, status, servedCount, currentTask, feedback, online, serveNext]);
 
   // ── Handle answer submission ──────────────────────────────────────────
   async function handleAnswer(text: string) {
@@ -486,6 +626,14 @@ export default function StudyPage() {
   function advance() {
     setCurrentTask(null);
     setFeedback(null);
+    if (mode === "policy") {
+      if (servedCount + 1 >= SESSION_CAP) {
+        setStatus("done");
+      } else {
+        setServedCount((c) => c + 1);
+      }
+      return;
+    }
     if (wordIdx + 1 >= words.length) {
       setStatus("done");
     } else {
@@ -493,7 +641,9 @@ export default function StudyPage() {
     }
   }
 
-  const progressPct = words.length ? ((wordIdx) / words.length) * 100 : 0;
+  const doneCount = mode === "policy" ? servedCount : wordIdx;
+  const totalCount = mode === "policy" ? SESSION_CAP : words.length;
+  const progressPct = totalCount ? (doneCount / totalCount) * 100 : 0;
 
   // ═══════════════════════════════════════════════════════════════════════
   // RENDER
@@ -510,7 +660,7 @@ export default function StudyPage() {
                  style={{ width: `${progressPct}%`, background: `linear-gradient(90deg, ${C.green}, ${C.greenDark})` }} />
           </div>
           <div className="text-sm font-bold whitespace-nowrap" style={{ color: C.grayText }}>
-            {Math.min(wordIdx, words.length)} / {words.length}
+            {Math.min(doneCount + (currentTask ? 1 : 0), totalCount)} / {totalCount}
           </div>
           <div className="text-xs px-2 py-1 rounded-full font-bold"
                style={{ background: online ? C.greenLight : C.yellowLight,
@@ -531,9 +681,16 @@ export default function StudyPage() {
           <div className="rounded-2xl p-3 flex items-center justify-between"
                style={{ background: C.redLight, border: `2px solid ${C.red}` }}>
             <span className="text-sm font-medium" style={{ color: C.redDark }}>{error}</span>
-            <button onClick={() => setError(null)}
-                    className="text-xs px-3 py-1 rounded-full font-bold"
-                    style={{ background: C.red, color: "white" }}>Đóng</button>
+            <div className="flex gap-2">
+              {mode === "policy" && status !== "done" && (
+                <button onClick={() => { setError(null); serveNext(); }}
+                        className="text-xs px-3 py-1 rounded-full font-bold"
+                        style={{ background: C.blue, color: "white" }}>Thử lại</button>
+              )}
+              <button onClick={() => setError(null)}
+                      className="text-xs px-3 py-1 rounded-full font-bold"
+                      style={{ background: C.red, color: "white" }}>Đóng</button>
+            </div>
           </div>
         )}
 
@@ -544,17 +701,27 @@ export default function StudyPage() {
           </div>
         )}
 
-        {status === "ready" && currentTask && !feedback && (
-          <div className="rounded-3xl p-6"
-               style={{ background: "white", border: `2px solid ${C.grayBorder}` }}>
-            <div className="text-xs uppercase font-bold mb-2 tracking-wide" style={{ color: C.grayText, opacity: 0.6 }}>
-              Câu hỏi {wordIdx + 1}
+        {mode === "policy" && status === "ready" && !online && !currentTask && (
+          <div className="rounded-3xl p-8 text-center"
+               style={{ background: C.yellowLight, border: `3px solid ${C.yellow}` }}>
+            <div className="text-lg font-bold" style={{ color: C.yellowDark }}>
+              Cần kết nối mạng để nhận bài học tiếp theo
             </div>
-            <div className="text-xl font-bold mb-6 leading-relaxed" style={{ color: C.grayText }}>
-              {currentTask.prompt}
+            <div className="text-sm mt-1" style={{ color: C.grayText }}>
+              Bài đã trả lời vẫn được lưu an toàn trong máy.
             </div>
-            <TaskWidget task={currentTask} onAnswer={handleAnswer} />
           </div>
+        )}
+
+        {status === "ready" && currentTask && !feedback && (
+          <ReviewCard
+            index={doneCount + 1}
+            total={totalCount}
+            prompt={currentTask.prompt}
+            retrievalType={currentTask.retrievalType}
+            options={currentTask.options}
+            onAnswer={handleAnswer}
+          />
         )}
 
         {feedback && currentTask && (
@@ -569,7 +736,7 @@ export default function StudyPage() {
             </div>
             <div className="mt-5 text-right">
               <BigButton onClick={advance} color="green" size="lg">
-                {wordIdx + 1 < words.length ? "Từ tiếp →" : "Kết thúc"}
+                {doneCount + 1 < totalCount ? "Từ tiếp →" : "Kết thúc"}
               </BigButton>
             </div>
           </div>
@@ -580,10 +747,13 @@ export default function StudyPage() {
                style={{ background: C.greenLight, border: `3px solid ${C.green}` }}>
             <div className="text-3xl font-black" style={{ color: C.greenDark }}>Hoàn tất phiên học!</div>
             <div className="text-sm mt-2" style={{ color: C.grayText }}>
-              Đã học {words.length} từ. {pendingCount > 0 ? `Còn ${pendingCount} bài đợi gửi khi có mạng.` : "Tất cả đã đồng bộ."}
+              Đã học {doneCount} từ. {pendingCount > 0 ? `Còn ${pendingCount} bài đợi gửi khi có mạng.` : "Tất cả đã đồng bộ."}
             </div>
             <div className="mt-6">
-              <BigButton onClick={() => { setWordIdx(0); setStatus("ready"); }} color="blue" size="lg">
+              <BigButton onClick={() => {
+                setWordIdx(0); setServedCount(0); setCurrentTask(null);
+                setFeedback(null); setStatus("ready");
+              }} color="blue" size="lg">
                 Học phiên mới
               </BigButton>
             </div>

@@ -13,6 +13,15 @@
 const path = require("path");
 const fs = require("fs");
 
+// Xem ghi chú trong verify_env.js — override DNS khi hệ thống chặn SRV query.
+if (process.env.RESEARCH_DNS_SERVERS) {
+  try {
+    require("dns").setServers(process.env.RESEARCH_DNS_SERVERS.split(",").map((s) => s.trim()));
+  } catch (e) {
+    console.warn(`⚠️  RESEARCH_DNS_SERVERS ignored: ${e.message}`);
+  }
+}
+
 // Load .env.research
 const envPath = path.join(__dirname, "..", ".env.research");
 if (!fs.existsSync(envPath)) {
@@ -48,9 +57,19 @@ const INDEXES = {
   ],
   participants: [
     { keys: { participantCode: 1 }, options: { name: "participantCode_unique", unique: true } },
-    { keys: { hashedUserId: 1 }, options: { name: "hashedUserId_unique", unique: true, sparse: true } },
-    { keys: { armLabel: 1, cefrBand: 1 }, options: { name: "arm_cefr" } },
+    // Schema hiện tại (app/models/Participant.ts): userId (salted), condition,
+    // cefrLevel, stratum, ageGroup — KHÔNG có hashedUserId/armLabel/cefrBand.
+    { keys: { userId: 1 }, options: { name: "userId_unique", unique: true, sparse: true } },
+    { keys: { condition: 1, cefrLevel: 1 }, options: { name: "condition_cefr" } },
+    { keys: { stratum: 1, condition: 1 }, options: { name: "stratum_condition" } },
     { keys: { enrolledAt: -1 }, options: { name: "enrolledAt" } },
+  ],
+  decisionlogs: [
+    // app/models/DecisionLog.ts — audit WHEN/WHAT/HOW (D-017)
+    { keys: { decisionId: 1 }, options: { name: "decisionId_unique", unique: true } },
+    { keys: { participantCode: 1, decisionAt: -1 }, options: { name: "participant_decisionTime" } },
+    { keys: { decisionType: 1, decisionAt: -1 }, options: { name: "type_time" } },
+    { keys: { "teacherReview.status": 1, decisionAt: -1 }, options: { name: "teacherStatus_time" } },
   ],
   testresults: [
     { keys: { participantCode: 1, testType: 1 }, options: { name: "participant_test_unique", unique: true } },

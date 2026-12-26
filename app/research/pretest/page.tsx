@@ -88,6 +88,10 @@ export default function PretestPage() {
       const code = localStorage.getItem("pendingParticipantCode")!;
       const hash = localStorage.getItem("pendingConsentHash")!;
       const signedAt = localStorage.getItem("pendingConsentSignedAt") ?? new Date().toISOString();
+      // D-017: nhóm tuổi + người giám hộ (consent page đã thu thập)
+      const ageGroup = localStorage.getItem("pendingAgeGroup") ?? undefined;
+      const guardianName = localStorage.getItem("pendingGuardianName") ?? undefined;
+      const guardianRelation = localStorage.getItem("pendingGuardianRelation") ?? undefined;
 
       const enrolRes = await fetch("/api/research/enrol", {
         method: "POST",
@@ -100,6 +104,10 @@ export default function PretestPage() {
           // D-016: server verifies score from submissionId, not client-supplied pretestScore.
           pretestSubmissionId: scoreData.submissionId,
           pretestCompletedAt: new Date().toISOString(),
+          ...(ageGroup ? { ageGroup } : {}),
+          ...(guardianName ? { guardianName } : {}),
+          ...(guardianRelation ? { guardianRelationship: guardianRelation } : {}),
+          ...(guardianName ? { guardianConsentSignedAt: signedAt } : {}),
         }),
       });
       const enrolData = await enrolRes.json();
@@ -113,6 +121,9 @@ export default function PretestPage() {
       localStorage.removeItem("pendingParticipantCode");
       localStorage.removeItem("pendingConsentHash");
       localStorage.removeItem("pendingConsentSignedAt");
+      localStorage.removeItem("pendingAgeGroup");
+      localStorage.removeItem("pendingGuardianName");
+      localStorage.removeItem("pendingGuardianRelation");
 
       setPhase("done");
     } catch (err: any) {

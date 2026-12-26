@@ -15,9 +15,7 @@
 // researcher, not the participant. Do not import experimentBlinding here.
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import Participant from "@/app/models/Participant";
-import ReviewLog from "@/app/models/ReviewLog";
+import { getResearchModels } from "@/lib/researchDbModels";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function GET(_req: NextRequest) {
   try {
-    await connectDB();
+    const { Participant, ReviewLog } = await getResearchModels();
 
     const now = new Date();
     const sevenDaysAgo = new Date(now.getTime() - 7 * DAY_MS);

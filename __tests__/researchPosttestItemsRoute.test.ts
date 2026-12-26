@@ -138,18 +138,16 @@ describe("GET /api/research/posttest/items — form=delayed", () => {
   });
 });
 
-describe("GET /api/research/posttest/items — documented gap: form allowlist", () => {
-  // From Ngày 10 log: "posttest/items (form=delayed) không validate ?form values
-  // khác — mọi query khác 'delayed' silent fall về immediate. LLT-strict thì
-  // thêm allowlist ['immediate','delayed']." This test PINS current behaviour;
-  // when the allowlist is added, flip to expect 400.
-  it("(pinned) silently falls back to immediate for unknown form values", async () => {
+describe("GET /api/research/posttest/items — form allowlist (Ngày 13 fix)", () => {
+  // Previously pinned as silent fallback to immediate (Ngày 10 → 12).
+  // Ngày 13: allowlist guard added — unknown form → 400.
+  it("returns 400 for unknown form values", async () => {
     const res = await GET(
       makeReq("http://x/api/research/posttest/items?form=nonsense", AUTH()),
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(400);
     const body = await res.json();
-    expect(body.form).toBe("immediate");
-    expect(body.sections.contextTransfer).toBeDefined();
+    expect(body.success).toBe(false);
+    expect(body.message).toMatch(/Invalid form value/);
   });
 });

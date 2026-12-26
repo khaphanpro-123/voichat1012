@@ -34,6 +34,14 @@ export async function GET(req: NextRequest) {
 
   const form = new URL(req.url).searchParams.get("form") ?? "immediate";
 
+  // LLT-strict: reject unknown form values (pinned gap from Ngày 10, fixed Ngày 13)
+  if (!["immediate", "delayed"].includes(form)) {
+    return NextResponse.json(
+      { success: false, message: `Invalid form value: "${form}". Must be "immediate" or "delayed".` },
+      { status: 400 },
+    );
+  }
+
   if (form === "delayed") {
     // Delayed posttest: 10 words, Recall (5 B1) + Cloze (5 B2)
     const delayedRecall = DELAYED_WORD_IDS.slice(0, 5).map((wordId) => {

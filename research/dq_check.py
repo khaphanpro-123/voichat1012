@@ -34,6 +34,11 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
+# Windows console mặc định cp1252 — không encode được emoji flag (✅⚠️🚨).
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # Study runs in Vietnam. Bucketing "days_active" by UTC would split ICT-morning
 # sessions across two calendar days and over-count. Convert createdAt (which is
 # UTC ISO from Mongo) to ICT before slicing the date.

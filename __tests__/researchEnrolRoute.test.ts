@@ -30,8 +30,11 @@ process.env.RESEARCH_SALT =
 const participants: any[] = [];
 const submissions: any[] = [];
 
-jest.mock("@/lib/db", () => ({
-  connectDB: jest.fn(async () => {}),
+jest.mock("@/lib/researchDbModels", () => ({
+  getResearchModels: jest.fn(async () => ({
+    Participant: require("@/app/models/Participant").default,
+    PretestSubmission: require("@/app/models/PretestSubmission").default,
+  })),
 }));
 
 jest.mock("@/app/models/Participant", () => {
@@ -322,5 +325,60 @@ describe("POST /api/research/enrol", () => {
       const dev = Math.abs(c - mean) / mean;
       expect(dev).toBeLessThan(0.35);
     }
+  });
+
+  // ---- D-017: ageGroup + guardian consent (bản thảo 4 nhóm tuổi) ----
+
+  it("D-017: 400 khi ageGroup không hợp lệ", async () => {
+    const res = await POST(makeReq(goodBody({ ageGroup: "g5_6" })));
+    expect(res.status).toBe(400);
+    expect(participants).toHaveLength(0);
+  });
+
+  it("D-017: nhóm vị thành niên thiếu guardian → 400", async () => {
+    const res = await POST(
+      makeReq(goodBody({ participantCode: "P0100", ageGroup: "g7_9" })),
+    );
+    expect(res.status).toBe(400);
+    const j = await res.json();
+    expect(j.message).toMatch(/guardian/i);
+    expect(participants).toHaveLength(0);
+  });
+
+  it("D-017: nhóm vị thành niên có guardian → persist đủ trường", async () => {
+    const res = await POST(
+      makeReq(
+        goodBody({
+          participantCode: "P0101",
+          ageGroup: "g11_12",
+          guardianName: "Nguyen Van A",
+          guardianRelationship: "Father",
+          guardianConsentSignedAt: "2026-12-20T08:00:00Z",
+        }),
+      ),
+    );
+    expect(res.status).toBe(200);
+    const p = participants.find((x) => x.participantCode === "P0101");
+    expect(p.ageGroup).toBe("g11_12");
+    expect(p.guardianName).toBe("Nguyen Van A");
+    expect(p.guardianRelationship).toBe("Father");
+    expect(p.guardianConsentSignedAt).toBeInstanceOf(Date);
+  });
+
+  it("D-017: nhóm trưởng thành không cần guardian → enrol bình thường", async () => {
+    const res = await POST(
+      makeReq(goodBody({ participantCode: "P0102", ageGroup: "g18_19" })),
+    );
+    expect(res.status).toBe(200);
+    const p = participants.find((x) => x.participantCode === "P0102");
+    expect(p.ageGroup).toBe("g18_19");
+    expect(p.guardianName).toBeUndefined();
+  });
+
+  it("D-017: không gửi ageGroup vẫn enrol được (backward-compat)", async () => {
+    const res = await POST(makeReq(goodBody({ participantCode: "P0103" })));
+    expect(res.status).toBe(200);
+    const p = participants.find((x) => x.participantCode === "P0103");
+    expect(p.ageGroup).toBeUndefined();
   });
 });

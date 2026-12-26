@@ -22,9 +22,7 @@
 // enumerable (P0001–P9999), allowing an attacker to inject reviews for any participant.
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import ReviewLog from "@/app/models/ReviewLog";
-import Participant from "@/app/models/Participant";
+import { getResearchModels } from "@/lib/researchDbModels";
 import { SCHEDULER_VERSION, hashPrompt, isValidWeightsVersion, getWeightsVersion } from "@/lib/researchVersion";
 import { verifyRequest } from "@/lib/participantAuth";
 
@@ -102,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await connectDB();
+    const { ReviewLog, Participant } = await getResearchModels();
 
     // 1. Confirm participant is enrolled AND has not dropped out.
     const participant = await Participant.findOne({ participantCode }).lean();

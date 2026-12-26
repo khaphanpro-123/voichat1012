@@ -8,8 +8,7 @@
 //        No auth required.
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import FamiliarityResponse from "@/app/models/FamiliarityResponse";
+import { getResearchModels } from "@/lib/researchDbModels";
 import { getActiveWords } from "@/lib/wordBank";
 
 export const dynamic = "force-dynamic";
@@ -86,7 +85,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  await connectDB();
+  const { FamiliarityResponse } = await getResearchModels();
 
   // Idempotent: reject duplicate screenerId
   const existing = await FamiliarityResponse.findOne({ screenerId: screenerId.trim() });

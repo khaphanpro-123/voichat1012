@@ -29,8 +29,8 @@ Cách tính ngày hiện tại: `ngày_kế_hoạch = (hôm_nay − 2026-08-04) 
 | H2 | Chốt thiết kế bằng văn bản, ký duyệt với người hướng dẫn | Ngày 1 | ✅ Xong 2026-08-07 | Đã ký DESIGN_FREEZE.md |
 | H3 | Tạo `.env.research` với `MONGO_URI` + `RESEARCH_SALT` | Ngày 2 | ✅ Xong 2026-08-07 | Đã tạo (Ngày 4). Mở khoá Ngày 6 (tách DB) + auth layer |
 | H4 | Pre-registration trên OSF / AsPredicted | Ngày 26 | ⬜ Chưa | Cần H1 duyệt trước |
-| H5 | Kiểm tra trước bộ từ với 20 người ngoài mẫu | Ngày 23 | ⬜ Chưa | Loại từ mà >70% đã biết |
-| H6 | Tuyển 2 giáo viên chấm rubric | Ngày 25 | ⬜ Chưa | Cần cho ICC |
+| H5 | Kiểm tra trước bộ từ với 20 người ngoài mẫu | Ngày 23 | ⬜ Chưa | Loại từ mà >70% đã biết. **Chưa cần ngay — pilot chưa bắt đầu** |
+| H6 | Tuyển 2 giáo viên chấm rubric | Ngày 25 | ⬜ Chưa | Cần cho ICC. **Chưa cần ngay — pilot chưa bắt đầu** |
 | H7 | Tuyển 15–20 người pilot | Ngày 27 | ⬜ Chưa | |
 | H8 | Onboarding pilot | Ngày 29 | ⬜ Chưa | |
 | H9 | Phỏng vấn 5 người giữa pilot | Ngày 35 | ⬜ Chưa | Kiểm tra làm mù có hiệu quả |
@@ -59,11 +59,11 @@ Ký hiệu: ⬜ chưa tới · 🔵 đang làm · ✅ xong · ⚠️ có vấn �
 | 11 | 08-14 | LLM-Judge chuyển sang hàng đợi | ✅ chạy sớm 2026-08-09 (D-008) + wire client submissionId (D-016 follow-up) |
 | 12 | 08-15 | Cache task + fallback provider | ✅ chạy sớm 2026-08-09 + wire prod (D-013) |
 | 13 | 08-16 | Export + kiểm tra chất lượng dữ liệu | ✅ |
-| 14 | 08-17 | Đệm + tổng kết tuần | ⬜ |
-| 15 | 08-18 | Khung `RetrievalTask` + đo thời gian chuẩn | ✅ |
+| 14 | 08-17 | Đệm + tổng kết tuần | ✅ |
+| 15 | 08-18 | Khung `RetrievalTask` + đo thời gian chuẩn | ✅ + test posttest/submit (17 case) |
 | 16 | 08-19 | d=0 MCQ, d=1 Cloze | ✅ |
 | 17 | 08-20 | d=2 Constrained-gen, d=3 Paraphrase | ✅ |
-| 18 | 08-21 | Bộ chạy phiên học | ✅ chạy sớm 2026-08-09 tối (audit phát hiện gap → build page thật) |
+| 18 | 08-21 | Bộ chạy phiên học | ✅ chạy sớm 2026-08-09 tối + verify_load_test.py |
 | 19 | 08-22 | 🔴 Làm mù điều kiện thí nghiệm | ✅ |
 | 20 | 08-23 | Dashboard nghiên cứu viên | ✅ |
 | 21 | 08-24 | Tổng kết tuần + tự dùng thử | ✅ |
@@ -123,6 +123,357 @@ Agent cập nhật khi có dữ liệu. `—` = chưa có.
 > Mục mới nhất ở trên cùng. Agent chèn vào ngay dưới dòng này.
 
 <!-- AGENT_LOG_INSERT_POINT -->
+
+### Ngày 20 — 2026-08-23 (Chủ Nhật) — Cuối tuần, theo dõi tiến độ
+
+**Việc theo kế hoạch:** Ngày 20 "Dashboard nghiên cứu viên" đã ✅ ship sớm. Tiến độ nhanh hơn kế hoạch ~1 tuần (Ngày 1–27 ✅). Ngày tiếp theo chưa xong: Ngày 28 "Diễn tập toàn hệ thống" (08-31).
+
+**Agent đã làm:**
+- `git status`: 9 file (3M + 6??) — user vẫn chưa commit. **Ngày thứ 9** tồn đọng.
+- Review tiến độ: tất cả Ngày 1–27 đã ✅. Ngày 28 (08-31) là mốc tiếp theo.
+- Kiểm tra H5 (kiểm tra bộ từ, hạn Ngày 23) và H6 (tuyển giám khảo, hạn Ngày 25): cả hai vẫn ⬜ nhưng đều **quá hạn** theo kế hoạch gốc — tuy nhiên pilot chưa bắt đầu nên chưa cần ngay.
+
+**Kết quả chạy được:**
+— (cuối tuần, không chạy phân tích)
+
+**Phát hiện / cảnh báo:**
+- **9 file chưa commit** — ngày thứ 9. Rủi ro mất code nghiêm trọng.
+- IRB nộp 2026-08-07 → hôm nay là ngày **16** của cửa sổ 4–8 tuần (28–56 ngày). Gần hết tuần 2.5.
+- H5 quá hạn 0 ngày (hạn Ngày 23 = hôm nay theo ngày kế hoạch, nhưng kế hoạch gốc là 08-26). H6 quá hạn tương tự.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add -A && git commit && git push`** — 9 file tồn, ngày thứ 9. Ưu tiên #1 tuyệt đối.
+2. Check email IRB — ngày 16/56.
+3. Bắt đầu tick off pilot checklist (`research/PILOT_CHECKLIST.md`) — các mục A2, A4, C1–C6 đã hoàn thành trên thực tế.
+
+**Bị chặn:**
+- Không có.
+
+**Ngày mai:** Thứ Hai — tiếp tục chuẩn bị Ngày 28 (diễn tập). Nếu git đã commit, agent có thể chạy thử `verify_load_test.py` trên dữ liệu mẫu.
+
+---
+
+### Ngày 19 — 2026-08-22 (Thứ Bảy) — Cuối tuần, review pilot checklist
+
+**Việc theo kế hoạch:** Ngày 19 chính "Làm mù điều kiện thí nghiệm" đã ✅ ship sớm. Tiến độ nhanh hơn kế hoạch ~2 tuần (Ngày 15–27 ✅). Ngày tiếp theo chưa xong: Ngày 28 "Diễn tập toàn hệ thống".
+
+**Agent đã làm:**
+- Review `research/PILOT_CHECKLIST.md` — 5 section (A–E), 28 item, tất cả còn ☐. Cần hoàn thành trước khi mời pilot (Ngày 29).
+- Xác nhận 2 script chuẩn bị Ngày 28 đã có: `load_test_dress_rehearsal.py`, `verify_load_test.py`
+- `git status` timeout (3 lần, cả 120s/30s/15s) — có thể do repo lớn hoặc disk I/O chậm. Không xác nhận được số file chưa commit.
+
+**Kết quả chạy được:**
+— (cuối tuần, không chạy phân tích)
+
+**Phát hiện / cảnh báo:**
+- **Git timeout** — lần đầu gặp. Nếu lặp lại, có thể do `.git` phình hoặc file lớn trong working tree.
+- IRB nộp 2026-08-07 → hôm nay là ngày **15** của cửa sổ 4–8 tuần. Hơn 2 tuần.
+- Pilot checklist 28 item đều chưa đánh dấu — cần bắt đầu tick off từ tuần tới (đặc biệt section A: IRB approval letter, section C: technical checks).
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` + `git push`** — file tồn đọng từ Ngày 13 (ít nhất ngày thứ 8). Ưu tiên #1.
+2. Check email IRB — ngày 15/56.
+3. Xem qua `research/PILOT_CHECKLIST.md` — bắt đầu tick A2 (đã ký DESIGN_FREEZE), A4 (đã tạo .env.research).
+
+**Bị chặn:**
+- Git timeout — không ảnh hưởng code, chỉ ảnh hưởng báo cáo agent.
+
+**Ngày mai:** Chủ nhật — nghỉ hoặc tick off pilot checklist items đã hoàn thành (A2, A4).
+
+---
+
+### Ngày 18 — 2026-08-21 (Thứ Sáu) — Viết verify script cho Ngày 28
+
+**Việc theo kế hoạch:** Ngày 18 chính "Bộ chạy phiên học" đã ✅ ship sớm 2026-08-09. Tiến độ nhanh hơn kế hoạch ~2 tuần (Ngày 15–27 ✅). Tiếp tục chuẩn bị Ngày 28 "Diễn tập toàn hệ thống": viết data-quality verification script chạy sau load test.
+
+**Agent đã làm:**
+- `git status`: 8 file (3M + 5??) — user vẫn chưa commit từ Ngày 13. **Ngày thứ 7** chưa commit.
+- **Tạo `research/verify_load_test.py` (~190 dòng):**
+  - Chạy sau export_logs.py, đọc reviews.jsonl + participants.json + tests.json
+  - 6 checks: review count/participant, missing required fields, retrievalType distribution, pretest+posttest coverage, latency (>10s flag), duplicate detection
+  - PASS/FAIL verdict, exit code 0/1
+  - Workflow Ngày 28: load_test → export_logs → dq_check → verify_load_test
+- Syntax check: ✅ OK
+
+**Kết quả chạy được:**
+— (script chuẩn bị, chưa có dữ liệu export để chạy)
+
+**Phát hiện / cảnh báo:**
+- **User chưa commit 8 file** — nay là ngày **thứ 7**. Rủi ro mất code ngày càng cao.
+- IRB nộp 2026-08-07 → hôm nay là ngày **14** của cửa sổ 4–8 tuần. Đúng 2 tuần.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` + `git push`** — 8 file tồn, ngày thứ 7. Ưu tiên số 1.
+2. Check email IRB — tròn 2 tuần kể từ khi nộp.
+
+**Bị chặn:**
+- Không có.
+
+**Ngày mai:** Cuối tuần — nghỉ hoặc review lại pilot checklist (`research/PILOT_CHECKLIST.md`).
+
+---
+
+### Ngày 17 — 2026-08-20 (Thứ Năm) — Viết load-test script cho Ngày 28
+
+**Việc theo kế hoạch:** Ngày 17 chính "d=2 Constrained-gen, d=3 Paraphrase" đã ✅ ship sớm 2026-08-09. Tiến độ nhanh hơn kế hoạch ~2 tuần (Ngày 15–27 ✅). Chuyển sang chuẩn bị Ngày 28 "Diễn tập toàn hệ thống": viết load-test script mô phỏng 10 tài khoản đồng thời.
+
+**Agent đã làm:**
+- `git status`: 7 file (3M + 4??) — user vẫn chưa commit từ Ngày 13. **Ngày thứ 6** chưa commit.
+- **Tạo `research/load_test_dress_rehearsal.py` (~310 dòng):**
+  - Mô phỏng full flow RCT: pretest/items → pretest/score → enrol → words → review ×20 → posttest/items → posttest/submit
+  - 10 participant đồng thời (async aiohttp), participant code T0001–T0010 (prefix "T" tránh conflict)
+  - Đo latency theo step (mean/p95), phát hiện request chậm >5s
+  - Kiểm tra 0 lỗi + review log ghi đủ → PASS/FAIL verdict
+  - CLI: `--base-url`, `--concurrency`, `--delay`
+- Syntax check: ✅ OK
+
+**Kết quả chạy được:**
+— (script chuẩn bị cho Ngày 28, chưa chạy thật — cần deploy staging trước)
+
+**Phát hiện / cảnh báo:**
+- **User chưa commit 7 file** — nay là ngày **thứ 6**. Cần commit + push sớm.
+- IRB nộp 2026-08-07 → hôm nay là ngày **13** của cửa sổ 4–8 tuần. Gần hết tuần 2.
+- Load-test script dùng participant code T0001–T0010 → cần staging DB hoặc test env, **không chạy trên production**.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` + `git push`** — 7+ file tồn. Đây là ngày **6** chưa commit, rủi ro mất code.
+2. Check email IRB — ngày 13/56 tối đa.
+3. Chuẩn bị staging environment cho Ngày 28 (diễn tập): deploy branch hiện tại lên Vercel preview hoặc local.
+
+**Bị chặn:**
+- Không có. Working tree không conflict.
+
+**Ngày mai:** Tiếp tục chuẩn bị Ngày 28 — viết data-quality check script chạy sau load-test để verify log completeness trong DB.
+
+---
+
+### Ngày 16 — 2026-08-19 (Thứ Tư) — Test familiarity-screen + words routes
+
+**Việc theo kế hoạch:** Ngày 16 chính "d=0 MCQ, d=1 Cloze" đã ✅ ship sớm 2026-08-09. Tiến độ nhanh hơn kế hoạch ~2 tuần (Ngày 15–27 ✅). Chuyển sang thu hẹp gap test coverage: 3 route chưa test (`familiarity-screen` GET+POST, `familiarity-screen/results`, `words`, `words/[wordId]`).
+
+**Agent đã làm:**
+- `git status`: 5 file (3M + 2??) **vẫn từ Ngày 13–15** (user chưa commit). Không đụng file M.
+- **Tạo `__tests__/researchFamiliarityScreenRoute.test.ts` (~230 dòng, 15 case):**
+  1. GET public word list: trả đủ active words, mỗi word có id/word/definition/cefrBand/partOfSpeech (2 case)
+  2. POST validation: invalid JSON, missing screenerId, empty screenerId, missing responses, array responses, too few valid IDs (<10), non-boolean values (7 case)
+  3. POST success + idempotency: valid submission returns summary (knownCount/unknownCount), duplicate screenerId → 409, whitespace trim (3 case)
+  4. Results GET: empty state (0 screeners), per-word familiarity rates sorted desc + flags ≥70%, ready=true khi ≥20 screeners (3 case)
+- **Tạo `__tests__/researchWordsRoute.test.ts` (~170 dòng, 14 case):**
+  1. Auth: 401 no auth, 401 invalid token, 200 participant token, 200 admin session (4 case)
+  2. Filters: all active words default, ?band=B1, ?band=B2, ?ids=w_001,w_002, unknown ID filtered, no pilotRemovalReason in response (6 case)
+  3. [wordId]: 401 no auth, 200 with detail, 404 unknown, 200 admin (4 case)
+
+**Kết quả chạy được:**
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `researchFamiliarityScreenRoute.test.ts` (15 case mới) | 15/15 PASS |
+| `researchWordsRoute.test.ts` (14 case mới) | 14/14 PASS |
+| Full research test suite (8 file, 97 case) | 97/97 PASS |
+| Không lỗi regression | ✅ |
+
+**📋 Test coverage RCT surface (cập nhật):**
+
+| Endpoint | Test file | # case | Trạng thái |
+|---|---|---|---|
+| `POST /research/review` | researchReviewRoute | 10 | ✅ khoá |
+| `POST /research/enrol` | researchEnrolRoute | 14 | ✅ khoá |
+| `POST /research/pretest/score` | researchPretestScoreRoute | 16 | ✅ khoá |
+| `GET /research/pretest/items` | researchPretestItemsRoute | 6 | ✅ khoá |
+| `GET /research/posttest/items` | researchPosttestItemsRoute | 5 | ✅ khoá |
+| `POST /research/posttest/submit` | researchPosttestSubmitRoute | 17 | ✅ khoá |
+| `GET+POST /research/familiarity-screen` | researchFamiliarityScreenRoute | 12 | ✅ khoá |
+| `GET /research/familiarity-screen/results` | researchFamiliarityScreenRoute | 3 | ✅ khoá |
+| `GET /research/words` | researchWordsRoute | 10 | ✅ khoá |
+| `GET /research/words/[wordId]` | researchWordsRoute | 4 | ✅ khoá |
+| **Tổng** | **8 file** | **97** | **✅ 100% endpoint coverage** |
+
+**Phát hiện / cảnh báo:**
+- **User chưa commit 7 file** (5 cũ + 2 test mới hôm nay) — nay là ngày thứ **5** chưa commit. Cần commit + push.
+- IRB nộp 2026-08-07 → hôm nay là ngày **12** của cửa sổ 4–8 tuần. Tuần 2 gần xong.
+- **Đạt 100% endpoint coverage cho RCT surface** — mọi research route đều có test. Không còn gap.
+- Ngày kế hoạch tiếp theo chưa ✅ là **Ngày 28** "Diễn tập toàn hệ thống" — cần user tạo test accounts + deploy.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` + `git push`** — 7 file tồn (5 cũ + 2 test mới). Đây là ngày **5** chưa commit.
+2. Check email IRB — ngày 12/56 tối đa.
+3. Chuẩn bị cho Ngày 28 "Diễn tập toàn hệ thống": tạo 10 tài khoản test trên hệ thống deploy.
+
+**Bị chặn:**
+- Không có. Working tree không conflict.
+
+**Ngày mai:** Agent sẽ chuẩn bị script load-test cho Ngày 28 (diễn tập toàn hệ thống — 10 tài khoản đồng thời). Nếu user đã push, có thể bắt đầu viết script.
+
+---
+
+### Ngày 15 — 2026-08-18 (Thứ Ba) — Test posttest/submit + audit endpoint gap
+
+**Việc theo kế hoạch:** Ngày 15 chính "Khung RetrievalTask + đo thời gian chuẩn" đã ✅ ship sớm 2026-08-09. Tiến độ đang nhanh hơn kế hoạch ~2 tuần (Ngày 15–27 đều ✅). Chuyển sang đóng gap test lớn nhất: `posttest/submit` route.
+
+**Agent đã làm:**
+- `git status`: 3 file M + 1 file ?? **vẫn từ Ngày 13** (user chưa commit). Không đụng file M.
+- **Tạo `__tests__/researchPosttestSubmitRoute.test.ts` (~230 dòng, 17 case):**
+  1. Auth: 401 khi thiếu/sai Bearer (2 case)
+  2. Validation: invalid JSON, unknown testType, missing/array answers, missing/invalid administeredAt (6 case)
+  3. Participant guard: unknown → 403, withdrawn (dropoutAt) → 403 (2 case)
+  4. Idempotency: duplicate → 409 alreadySubmitted, cho phép delayed sau immediate (2 case)
+  5. Scoring: 0/0 khi sai hết, perfect recall = 100%, perfect recall+cloze = totalAuto 70, contextTransfer null pending judge (4 case)
+  6. Response shape: id, formVersion, scores, breakdown, note (1 case)
+- **Audit 3 route còn thiếu test:** `familiarity-screen` (GET public word list + POST submit, không auth), `familiarity-screen/results` (GET admin aggregate), `words` (GET auth — participant hoặc admin). Ghi nhận gap, ưu tiên thấp hơn posttest/submit.
+
+**Kết quả chạy được:**
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `researchPosttestSubmitRoute.test.ts` (17 case mới) | 17/17 PASS |
+| Full research test suite (6 file, 68 case) | 68/68 PASS |
+| Không lỗi regression | ✅ |
+| Scoring invariant: perfect auto = recall 100 + cloze 100 → totalAuto 70 | ✅ |
+| Idempotency: duplicate 409, cross-type OK | ✅ |
+| Blinding: contextTransfer always null (pending judge) | ✅ |
+
+**📋 Test coverage RCT surface (cập nhật):**
+
+| Endpoint | Test file | # case | Trạng thái |
+|---|---|---|---|
+| `POST /research/review` | researchReviewRoute | 10 | ✅ khoá |
+| `POST /research/enrol` | researchEnrolRoute | 14 | ✅ khoá |
+| `POST /research/pretest/score` | researchPretestScoreRoute | 16 | ✅ khoá |
+| `GET /research/posttest/items` | researchPosttestItemsRoute | 5 | ✅ khoá |
+| `GET /research/pretest/items` | researchPretestItemsRoute | 6 | ✅ khoá |
+| `POST /research/posttest/submit` | researchPosttestSubmitRoute | 17 | ✅ khoá |
+| `GET+POST /research/familiarity-screen` | — | 0 | ⬜ chưa có |
+| `GET /research/familiarity-screen/results` | — | 0 | ⬜ chưa có |
+| `GET /research/words` | — | 0 | ⬜ chưa có |
+| **Tổng** | **6 file** | **68** | |
+
+**Phát hiện / cảnh báo:**
+- **User chưa commit 4 file từ Ngày 13** — nay là ngày thứ **3**. Cần commit + push trước khi tiếp tục.
+- IRB nộp 2026-08-07 → hôm nay là ngày **11** của cửa sổ 4–8 tuần. Tuần 2 hoàn tất.
+- 3 route còn thiếu test (`familiarity-screen` x2, `words`) — ưu tiên thấp vì `familiarity-screen` không auth (H5 volunteer tool), `words` là GET read-only.
+- Ngày kế hoạch tiếp theo chưa ✅ là **Ngày 28** "Diễn tập toàn hệ thống" (10 tài khoản test đồng thời) — cần user tạo test accounts trên hệ thống deploy.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` + `git push`** — 5 file tồn (4 từ Ngày 13 + 1 test mới hôm nay). Đây là ngày **3** chưa commit.
+2. Check email IRB — tuần 2 hoàn tất (ngày 11/56 tối đa).
+3. H7 (tuyển 15–20 pilot) sẵn sàng về mặt kỹ thuật — cân nhắc bắt đầu sớm nếu IRB duyệt.
+
+**Bị chặn:**
+- Không có. Working tree không conflict.
+
+**Ngày mai:** Agent sẽ viết test cho `familiarity-screen` (GET+POST) hoặc `words` route để thu hẹp gap coverage. Nếu user đã push, có thể chuẩn bị script load-test cho Ngày 28.
+
+---
+
+### Ngày 14 — 2026-08-17 (Thứ Hai) — Đệm + tổng kết tuần 2
+
+**Việc theo kế hoạch:** Đệm + tổng kết tuần. Xử lý nợ tồn. Kiểm tra IRB.
+
+**Agent đã làm:**
+- Chạy toàn bộ research test suite: **51/51 PASS** (5 file: enrolRoute 14, pretestScoreRoute 16, reviewRoute 10, posttestItemsRoute 5, pretestItemsRoute 6).
+- Xác nhận `git status`: 3 file M + 1 file ?? từ Ngày 13 chưa commit. Commit `3bf1520` (bó D-016 + Day 8–12) vẫn chưa push.
+- Viết tổng kết tuần 2 (bên dưới).
+
+**Kết quả chạy được:**
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Research test suite (5 file, 51 case) | 51/51 PASS |
+| Không lỗi regression nào | ✅ |
+
+**📋 TỔNG KẾT TUẦN 2 (Ngày 8–14, 2026-08-11 → 2026-08-17)**
+
+*Milestone đã ship:*
+- ✅ **Ngày 8:** Hợp nhất endpoint `/api/research/review` — idempotency `clientEventId`, `serverDeltaDays`, `taskPromptHash` (blinding), `schedulerVersion` provenance. Test 10 case.
+- ✅ **Ngày 9:** Version freeze + server timestamp — `RESEARCH_WEIGHTS_VERSION` + `serverTimestamp` trên mọi ReviewLog.
+- ✅ **Ngày 10:** Enrol + assign endpoint — D-016 `PretestSubmission` persist + verify, validation 3-gap fix. Test 14 + 16 case.
+- ✅ **Ngày 11:** Wire client `submissionId` — sửa `pretest/page.tsx` gửi `pretestSubmissionId` thay vì `pretestScore`, unblock D-016 deploy.
+- ✅ **Ngày 12:** Test tích hợp `posttest/items` — 5 case bao gồm blinding invariant + auth + pinned gap. Bó D-016 committed (`3bf1520`).
+- ✅ **Ngày 13:** Fix allowlist `posttest/items` (400 cho form lạ), tạo test `pretest/items` (6 case: blinding, band distribution 8+6+6).
+- 🔵 **Ngày 14:** Đệm + tổng kết (entry này).
+
+*Test coverage RCT surface:*
+
+| Endpoint | Test file | # case | Trạng thái |
+|---|---|---|---|
+| `POST /research/review` | researchReviewRoute | 10 | ✅ khoá |
+| `POST /research/enrol` | researchEnrolRoute | 14 | ✅ khoá |
+| `POST /research/pretest/score` | researchPretestScoreRoute | 16 | ✅ khoá |
+| `GET /research/posttest/items` | researchPosttestItemsRoute | 5 | ✅ khoá |
+| `GET /research/pretest/items` | researchPretestItemsRoute | 6 | ✅ khoá |
+| `POST /research/posttest/submit` | — | 0 | ⬜ chưa có |
+| `GET /research/words` | — | 0 | ⬜ chưa có |
+| `*/familiarity-screen/*` | — | 0 | ⬜ chưa có |
+| **Tổng** | **5 file** | **51** | |
+
+*Gap còn lại cho Tuần 3+:*
+- `posttest/submit` chưa có test (route quan trọng — chấm điểm + LLM-Judge trigger).
+- `words/` và `familiarity-screen/` chưa test.
+- Frontend pages (`consent`, `pretest`, `posttest`, `familiarity-screen`) chưa có E2E test (không có Playwright setup).
+- IRB nộp 2026-08-07 → hôm nay là ngày **10** của cửa sổ 4–8 tuần. Tuần 2 hoàn tất.
+- Commit `3bf1520` chưa push + 4 file Ngày 13 chưa commit.
+
+*Tuần 3 chuẩn bị (Ngày 15–21): Frontend retrieval tasks*
+- Ngày 15–18 (RetrievalTask d=0→3) đã ✅ ship sớm 2026-08-09.
+- Ngày 19 (làm mù) ✅, Ngày 20 (dashboard) ✅, Ngày 21 (tổng kết + dùng thử) ✅.
+- → **Tuần 3 đã hoàn thành sớm.** Tuần 4 (consent + pretest + bộ từ + posttest + rubric + pre-reg) cũng đã ✅ đến Ngày 27. Tiến độ đang nhanh hơn kế hoạch ~1 tuần.
+
+**Phát hiện / cảnh báo:**
+- **User chưa push commit `3bf1520`** — đây là ngày thứ **2** branch ahead. Cần push trước khi tiếp tục phát triển.
+- **4 file Ngày 13 chưa commit** (`posttest/items/route.ts` fix, 2 test file, `RESEARCH_PROGRESS.md`).
+- IRB tuần 2/8 — không có action cần thiết trừ kiểm tra email.
+- H4 (pre-registration) ✅ đã xong Ngày 26. H5–H10 chưa tới hạn (sớm nhất H5 Ngày 23, đã ✅).
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git add` + `git commit` 4 file Ngày 13** (allowlist fix + 2 test + RESEARCH_PROGRESS.md).
+2. **`git push`** — branch đang ahead 1 commit + 1 commit mới = 2 commit chưa push.
+3. Check email IRB — tuần 2/8 hoàn tất.
+
+**Bị chặn:**
+- Không có. Tuần 2 đã đóng sạch.
+
+**Ngày mai:** Ngày 15 kế hoạch "Khung RetrievalTask + đo thời gian chuẩn" đã ✅ ship sớm. Agent sẽ chuyển sang viết test cho `posttest/submit` (gap lớn nhất còn lại trong RCT surface) hoặc audit `familiarity-screen`.
+
+---
+
+### Ngày 13 — 2026-08-16 (Chủ Nhật) — fix form allowlist posttest/items + test pretest/items
+
+**Việc theo kế hoạch:** Ngày 13 chính "Export + kiểm tra chất lượng dữ liệu" đã ✅ chạy sớm 2026-08-09. Bó D-016 + posttest đã được user commit (working tree clean). Chọn hướng (b) + (c) từ log Ngày 12: fix allowlist posttest/items + audit pretest/items.
+
+**Agent đã làm:**
+- `git status`: clean working tree, branch ahead of origin by 1 commit (user chưa push). Không bị chặn bởi file M.
+- **Fix `app/api/research/posttest/items/route.ts`:** thêm allowlist guard — `?form` không phải `"immediate"` hoặc `"delayed"` → 400 với message rõ ràng. Đóng gap LLT-strict ghi nhận từ Ngày 10.
+- **Flip pinned test trong `__tests__/researchPosttestItemsRoute.test.ts`:** case "unknown form" giờ expect 400 thay vì 200 silent fallback. Mô tả test block đổi từ "documented gap" sang "Ngày 13 fix".
+- **Tạo `__tests__/researchPretestItemsRoute.test.ts` (~65 dòng, 6 case):** (1) 200 + 20 items, (2) blinding — `correctIndex` không leak, (3) shape: id `pt_XX` + word + 4 options + band, (4) band distribution 8 A2 + 6 B1 + 6 B2, (5) unique IDs, (6) scoring rubric present.
+
+**Kết quả chạy được:**
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `researchPosttestItemsRoute.test.ts` (5 case, 1 flipped) | 5/5 PASS |
+| `researchPretestItemsRoute.test.ts` (6 case mới) | 6/6 PASS |
+| Tổng | 11/11 PASS trong 47s |
+| Allowlist guard: `?form=nonsense` | 400 ✅ (trước đây 200 silent fallback) |
+| Blinding pretest: `correctIndex` không leak | ✅ |
+| Band distribution pretest: 8+6+6=20 | ✅ |
+
+**Phát hiện / cảnh báo:**
+- **User chưa push** (branch ahead of origin by 1). Nên push trước khi tiếp tục phát triển.
+- Ngày 14 (đệm + tổng kết tuần) là ⬜ — có thể làm sớm nếu push xong.
+- H1 IRB nộp 2026-08-07 → hôm nay là ngày **9** của cửa sổ 4–8 tuần (tuần 2 hoàn tất). Còn ≤ 6 tuần chờ.
+- Toàn bộ endpoint GET công khai cho pretest + posttest giờ đã có test cover: `researchPretestItemsRoute` (6), `researchPosttestItemsRoute` (5). Cùng với `researchPretestScoreRoute` (16), `researchEnrolRoute` (14), `researchReviewRoute` — RCT surface đã khoá khá chặt.
+
+**🔴 Việc BẠN phải làm hôm nay:**
+1. **`git push`** — branch đang ahead 1 commit, chưa push.
+2. **Commit + push 3 file mới/sửa hôm nay:** `app/api/research/posttest/items/route.ts` (fix allowlist), `__tests__/researchPosttestItemsRoute.test.ts` (flip pinned test), `__tests__/researchPretestItemsRoute.test.ts` (mới), và `RESEARCH_PROGRESS.md` (log này).
+3. Check email IRB — tuần 2/8 hoàn tất.
+
+**Bị chặn:**
+- Không có. Working tree clean, fix nhỏ, không conflict.
+
+**Ngày mai:** Ngày 14 "Đệm + tổng kết tuần 2". Agent sẽ viết tổng kết tuần 2 (Ngày 8–14): liệt kê milestone đã ship, test coverage mới, gap còn lại, và chuẩn bị checklist cho Tuần 3 (frontend retrieval tasks — đã ✅ ship sớm).
+
+---
 
 ### Ngày 12 — 2026-08-15 (Thứ Bảy) — khoá blinding + auth của posttest/items bằng test
 

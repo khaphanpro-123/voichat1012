@@ -15,6 +15,22 @@
 
 <!-- DECISION_INSERT_POINT -->
 
+## D-017 · Khung 4 nhóm tuổi + ACIS/RPTS policy layer (bản thảo Human–AI Adaptive Framework)
+**Ngày:** 2026-12-26 · **Trạng thái:** 🟡 Provisional (chờ giáo viên duyệt ngưỡng) · **Liên quan:** `lib/acis.ts`, `lib/rpts.ts`, `app/models/DecisionLog.ts`, `app/api/research/decide/route.ts`, `app/models/Participant.ts` (field `ageGroup`).
+
+**Ngữ cảnh:** Bản thảo mới (D:\PAPAER_BANG\PAPER\DART) mở rộng DART-ACIS-RPTS cho 4 nhóm tuổi 7-9, 11-12, 15-16, 18-19. Repo trước đó chỉ có WHEN (scheduler sm2/hlr/dart) + retrievalType 0-3; chưa có policy WHAT (chọn mục) và HOW (mục tiêu R/P), chưa có audit log phân biệt "đề xuất máy" vs "quyết định giáo viên".
+
+**Quyết định:** Implement policy layer thuần hàm + endpoint `/api/research/decide` + collection `DecisionLog`:
+1. `lib/acis.ts` — ACIS v1.0.0: chỉ chọn trong tập đã duyệt + đến hạn; score = wNeed·(ρ−p̂) + wCoverage·coverage + wPriority·programPriority − wRecency·recencyPenalty; tập rỗng → `wait`, không tự sinh mục; tie-break bằng fnv1a tất định.
+2. `lib/rpts.ts` — RPTS v0.1.0-proposal: Q^ok theo nhóm tuổi; P chỉ hợp lệ khi đủ lượt R nền + p̂ ≥ ngưỡng + chưa chạm trần P liên tiếp; cả R&P hợp lệ → P khi p̂ ≥ rhoConsolidation (pha củng cố). Ngưỡng theo nhóm tuổi là ĐỀ XUẤT, chưa ký.
+3. `DecisionLog` — tách proposedAction / teacherReview / finalAction / snapshotCutoff theo đúng §3.3–3.4 (chống rò rỉ: chỉ dữ liệu có trước mốc quyết định).
+4. `Participant.ageGroup` — field tùy chọn enum 4 nhóm; `/api/research/decide` trả 409 nếu thiếu.
+5. Ánh xạ retrievalType→R/P đề xuất: d∈{0,1}→R, d∈{2,3}→P (cần duyệt cùng RPTS).
+
+**Hệ quả:** ACIS/RPTS chưa gắn vào flow học thật (mới là decision service + audit). Trọng số `ACIS_WEIGHTS_V1` và `AGE_GROUP_POLICIES_PROPOSAL` phải đưa vào DESIGN_FREEZE/preregistration trước khi thu dữ liệu. Test: 17/17 PASS (`acis.test.ts`, `rpts.test.ts`).
+
+---
+
 ## D-016 · Persist server-side + verify pretest submission trước khi enrol
 **Ngày:** 2026-08-13 · **Trạng thái:** ✅ Active · **Liên quan:** `app/models/PretestSubmission.ts`, `app/api/research/pretest/score/route.ts`, `app/api/research/enrol/route.ts`.
 

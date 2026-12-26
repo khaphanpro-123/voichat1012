@@ -19,8 +19,11 @@
 // In-memory reviewlogs store the mocked ReviewLog writes to. Reset per test.
 const reviewLogs: any[] = [];
 
-jest.mock("@/lib/db", () => ({
-  connectDB: jest.fn(async () => {}),
+jest.mock("@/lib/researchDbModels", () => ({
+  getResearchModels: jest.fn(async () => ({
+    ReviewLog: require("@/app/models/ReviewLog").default,
+    Participant: require("@/app/models/Participant").default,
+  })),
 }));
 
 jest.mock("@/lib/participantAuth", () => ({

@@ -7,8 +7,7 @@
 // Admin-gated via middleware (role === "admin").
 
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import FamiliarityResponse from "@/app/models/FamiliarityResponse";
+import { getResearchModels } from "@/lib/researchDbModels";
 import { getActiveWords } from "@/lib/wordBank";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ export const dynamic = "force-dynamic";
 const FAMILIARITY_THRESHOLD = 0.70;
 
 export async function GET(req: NextRequest) {
-  await connectDB();
+  const { FamiliarityResponse } = await getResearchModels();
 
   const responses = await FamiliarityResponse.find().lean();
   const nScreeners = responses.length;

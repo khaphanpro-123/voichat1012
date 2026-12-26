@@ -20,8 +20,10 @@
 // D-016: mock DB + PretestSubmission BEFORE importing the route.
 const persistedSubmissions: any[] = [];
 
-jest.mock("@/lib/db", () => ({
-  connectDB: jest.fn(async () => {}),
+jest.mock("@/lib/researchDbModels", () => ({
+  getResearchModels: jest.fn(async () => ({
+    PretestSubmission: require("@/app/models/PretestSubmission").default,
+  })),
 }));
 
 jest.mock("@/app/models/PretestSubmission", () => ({

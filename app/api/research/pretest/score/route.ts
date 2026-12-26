@@ -11,8 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { scorePretestAnswers, PRETEST_ITEMS } from "@/lib/pretestItems";
-import { connectDB } from "@/lib/db";
-import PretestSubmission from "@/app/models/PretestSubmission";
+import { getResearchModels } from "@/lib/researchDbModels";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +84,7 @@ export async function POST(req: NextRequest) {
   // response so caller knows the submissionId isn't verifiable.
   let persisted = true;
   try {
-    await connectDB();
+    const { PretestSubmission } = await getResearchModels();
     await PretestSubmission.create({
       submissionId,
       score: result.score,

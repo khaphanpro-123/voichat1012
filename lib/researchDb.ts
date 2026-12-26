@@ -17,6 +17,20 @@
 // research/db/models.ts (created by Ngày 6 migration).
 
 import mongoose, { type Connection } from "mongoose";
+import dns from "dns";
+
+// Một số mạng chặn SRV query của mongodb+srv (querySrv ECONNREFUSED).
+// Cho phép override qua env: RESEARCH_DNS_SERVERS=8.8.8.8,1.1.1.1
+// (cùng cơ chế với research/verify_env.js và research/db_counts.js)
+if (process.env.RESEARCH_DNS_SERVERS) {
+  try {
+    dns.setServers(
+      process.env.RESEARCH_DNS_SERVERS.split(",").map((s) => s.trim()),
+    );
+  } catch {
+    /* ignore */
+  }
+}
 
 interface CachedResearchConnection {
   conn: Connection | null;
@@ -31,16 +45,28 @@ if (!cached) {
 // Small pool: research writes are burst-y (batch enrol, batch review submissions)
 // but M0-friendly. Keep separate from production pool.
 //
-// Env-var contract: .env.research is loaded in isolation (dotenv-cli or similar
-// with -e .env.research). Inside that file, MONGO_URI / MONGO_DB refer to the
-// research cluster — no collision with production because the two .env files
-// are loaded separately by different processes. For extra safety, RESEARCH_-
-// prefixed names take precedence when both exist.
+// Env-var contract:
+//   1. RESEARCH_MONGO_URI / RESEARCH_MONGO_DB — explicit, ưu tiên cao nhất.
+//   2. Fallback: derive từ MONGO_URI của app bằng cách đổi db path thành
+//      `viettalk_research` (cùng cluster + credential, khác database).
+//      → Production Vercel KHÔNG cần thêm env var nào.
+//   3. dbName KHÔNG BAO GIỜ lấy từ MONGO_DB của app (đó là "viettalk" —
+//      dbName option override URI path, sẽ ghi nhầm sang production).
 function getResearchUri(): string | undefined {
-  return process.env.RESEARCH_MONGO_URI || process.env.MONGO_URI;
+  const explicit = process.env.RESEARCH_MONGO_URI;
+  if (explicit) return explicit;
+  const app = process.env.MONGO_URI;
+  if (!app) return undefined;
+  // Đổi segment db trong path thành viettalk_research.
+  // Dạng có db:  mongodb+srv://h/viettalk?...  →  .../viettalk_research?...
+  // Dạng không db: mongodb+srv://h?...         →  .../viettalk_research?...
+  if (/\/[^/?]+(\?|#|$)/.test(app)) {
+    return app.replace(/\/[^/?]+(\?|#|$)/, "/viettalk_research$1");
+  }
+  return app.replace(/(\?|#|$)/, "/viettalk_research$1");
 }
 function getResearchDbName(): string {
-  return process.env.RESEARCH_MONGO_DB || process.env.MONGO_DB || "viettalk_research";
+  return process.env.RESEARCH_MONGO_DB || "viettalk_research";
 }
 
 const buildOptions = () => ({

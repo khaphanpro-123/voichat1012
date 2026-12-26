@@ -6,6 +6,7 @@ const config = {
   testMatch: ['**/*.test.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
+    '^server-only$': '<rootDir>/__tests__/mocks/server-only.js',
   },
   transform: {
     '^.+\\.tsx?$': ['ts-jest', {
