@@ -10,8 +10,8 @@ export default function Preview({assets}:{assets:SimAssets}){
  const stages=["Duyệt","Cấp mã","Pretest A","Phân nhóm","Luyện tập","Posttest B","Trì hoãn C","Xuất dữ liệu"];
  const index=s.phase==="review"?0:["invite","claim"].includes(s.phase)?1:s.phase==="A"?2:s.phase==="allocate"?3:s.phase==="practice"?4:s.phase==="B"?5:s.phase==="wait-C"?6:s.phase==="complete"?7:-1;
  // Validate before updating React state; rejected actions leave the snapshot intact.
- function run(action:string,payload:any={}){try{const next=simulateStudy(s,action,assets,payload);setS(next);setMessage("Đã thực hiện thao tác GIẢ.");return true;}catch(e){setMessage((e as Error).message);return false;}}
- function openTest(stage:"A"|"B"|"C"){setTest(stage);setAnswers({});setRole("learner");setMessage("Bộ đề nháp công khai trong demo, không phải bài đo mù.");}
+ function run(action:string,payload:any={}){try{const next=simulateStudy(s,action,assets,payload);setS(next);setMessage("Đã thực hiện thao tác GIẢ.");return true;}catch(e){setMessage((e as Error).message==="Outside protocol assessment window"?"Chưa đến hoặc đã quá thời gian làm bài theo protocol GIẢ. Dữ liệu đang nhập được giữ nguyên.":(e as Error).message);return false;}}
+ function openTest(stage:"A"|"B"|"C"){if(test)return;setTest(stage);setAnswers({});setRole("learner");setMessage("Bộ đề nháp công khai trong demo, không phải bài đo mù.");}
  function submit(){if(!f)return; if(run("submit-test",{stage:f.stage,responses:f.items.map(i=>({itemId:i.itemId,response:answers[i.itemId]?.trim()||null}))})){setTest(null);setAnswers({});}}
  function training(){try{let next=s;for(let i=0;i<12;i++)next=simulateStudy(next,"practice",assets,{recall:i%5===0?0:1});setS(next);setMessage("Đã tạo 12 lượt GIẢ, gồm phản hồi đúng/sai cố định để kiểm luồng; không phải dữ liệu người học.");}catch(e){setMessage((e as Error).message);}}
  function download(){try{const output=exportStudySimulation(s),url=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="SYNTHETIC-study-cycle.json";a.click();URL.revokeObjectURL(url);setMessage("Đã xuất JSON dữ liệu GIẢ. Không có token, hồ sơ quyền tham gia hoặc câu trả lời thô trong bản xuất.");}catch(e){setMessage((e as Error).message);}}
@@ -38,11 +38,11 @@ export default function Preview({assets}:{assets:SimAssets}){
   </section>}
   <section style={card}><h2>Người học · giai đoạn hiện tại</h2>
    {s.phase==="claim"&&<><label>Lời mời giả <input style={{display:"block",padding:12,fontSize:20,width:"100%"}} value={invitation} onChange={e=>setInvitation(e.target.value)}/></label><button style={button} onClick={()=>run("claim",{invitation})}>Nhận mã một lần</button></>}
-   {s.phase==="A"&&<button style={button} onClick={()=>openTest("A")}>Làm pretest A</button>}
+   {s.phase==="A"&&<button style={{...button,opacity:test ? 0.4 : 1}} disabled={test!==null} onClick={()=>openTest("A")}>Làm pretest A</button>}
    {s.phase==="allocate"&&<p>Đã nộp pretest; chờ giáo viên phân nhóm. Không tự suy CEFR từ sáu câu nháp.</p>}
    {s.phase==="practice"&&<><p><strong>{s.reviews.length} lượt giả đã hoàn tất.</strong> Mục đích là kiểm nhật ký và cách lấy d_prev; không suy hiệu quả ghi nhớ.</p><button style={button} onClick={()=>run("practice",{recall:1})}>Thêm một lượt nhớ GIẢ</button><button style={button} onClick={()=>run("practice",{recall:0})}>Thêm một lượt chưa nhớ GIẢ</button>{s.current&&<p>Mục vừa dùng: <strong>{s.current.word}</strong> · dạng {s.current.type} · d_prev: {String(s.current.dPrev)}</p>}</>}
-   {s.phase==="B"&&<button style={button} onClick={()=>openTest("B")}>Làm posttest B</button>}
-   {["B","wait-C"].includes(s.phase)&&<><p>Bài C chỉ nộp được khi đồng hồ giả tới cửa sổ đã định. Thiếu B không tự xóa cơ hội làm C.</p><button style={button} onClick={()=>openTest("C")}>Thử kiểm tra trì hoãn C</button></>}
+   {s.phase==="B"&&<button style={{...button,opacity:test ? 0.4 : 1}} disabled={test!==null} onClick={()=>openTest("B")}>Làm posttest B</button>}
+   {["B","wait-C"].includes(s.phase)&&<><p>Bài C chỉ nộp được khi đồng hồ giả tới cửa sổ đã định. Thiếu B không tự xóa cơ hội làm C.</p><button style={{...button,opacity:test ? 0.4 : 1}} disabled={test!==null} onClick={()=>openTest("C")}>Thử kiểm tra trì hoãn C</button></>}
    {s.phase==="complete"&&<><h3>Đã hoàn tất chuỗi dữ liệu GIẢ</h3><p>A gốc vẫn mang nhãn unallocated, B/C nối với phân bổ; câu sản sinh vẫn chờ chấm, không tạo điểm tổng hay kết quả nghiên cứu.</p><button style={button} onClick={download}>Tải dữ liệu GIẢ JSON</button></>}
    {!s.allocation&&!["A","claim","allocate"].includes(s.phase)&&<p>Chờ bước giáo viên duyệt và cấp mã giả.</p>}
    {s.allocation&&s.phase!=="complete"&&<button style={{...button,background:"#596c79"}} onClick={download}>Xuất dấu vết giả hiện có</button>}
