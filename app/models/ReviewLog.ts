@@ -6,6 +6,7 @@ import mongoose, { Schema, Document } from "mongoose";
  * We also store RT (response time) needed for CARTS reward (Alg 3, line 14).
  */
 export interface IReviewLog extends Document {
+  studyAllocationId?: string; protocolHash?: string; scoringSource?: string; gradedAt?: Date; completedAt?: Date; receiptId?: string;
   userId: string;
   // App vocabulary uses ObjectId; the frozen RCT word bank uses stable IDs
   // such as "w_001". Retaining both is necessary for an isolated research
@@ -58,6 +59,7 @@ export interface IReviewLog extends Document {
 }
 
 const ReviewLogSchema = new Schema<IReviewLog>({
+  studyAllocationId: String, protocolHash: String, scoringSource: String, gradedAt: Date, completedAt: Date, receiptId: String,
   userId: { type: String, required: true, index: true },
   vocabularyId: { type: Schema.Types.Mixed, required: true, index: true },
   word: { type: String, required: true },

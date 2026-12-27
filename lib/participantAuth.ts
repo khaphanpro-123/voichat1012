@@ -45,12 +45,23 @@ function sign(payloadB64: string, secret: string): string {
  * Issue a signed participant token. Called once per participant at enrolment.
  * The client stores it (e.g. localStorage) and sends it as "Authorization: Bearer <token>".
  */
-export function issueParticipantToken(participantCode: string): string {
+export function issueParticipantToken(participantCode: string, studyEpoch?: number): string {
+  if (studyEpoch !== undefined && (!Number.isInteger(studyEpoch) || studyEpoch < 1)) throw new Error("Invalid study credential epoch");
   const payload = b64url(
-    JSON.stringify({ p: participantCode, iat: Math.floor(Date.now() / 1000) })
+    JSON.stringify({ p: participantCode, iat: Math.floor(Date.now() / 1000), ...(studyEpoch === undefined ? {} : { studyEpoch, scope: "study-participant" }) })
   );
   const sig = sign(payload, getSecret());
   return `${payload}.${sig}`;
+}
+
+/** Called only after signature verification; new study operations also check
+ * this epoch against the transaction-locked allocation on every request. */
+export function getParticipantStudyEpoch(header: string | null): number | null {
+  const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token || !verifyParticipantToken(token)) return null;
+  try { const body = JSON.parse(Buffer.from(token.slice(0, token.lastIndexOf(".")), "base64url").toString("utf8"));
+    return body.scope === "study-participant" && Number.isInteger(body.studyEpoch) && body.studyEpoch > 0 ? body.studyEpoch : null;
+  } catch { return null; }
 }
 
 /**

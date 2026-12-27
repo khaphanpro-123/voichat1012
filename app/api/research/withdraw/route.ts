@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     const { Participant } = await getResearchModels();
 
     const existing = await Participant.findOne({ participantCode }).lean();
+    if ((existing as any)?.studyAllocationId) return NextResponse.json({ message: "Use the scoped longitudinal withdrawal endpoint" }, { status: 409 });
     if (!existing) {
       return NextResponse.json({ success: false, message: "Unknown participant" }, { status: 403 });
     }

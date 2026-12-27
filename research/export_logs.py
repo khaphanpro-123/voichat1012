@@ -58,14 +58,36 @@ def main():
     ap.add_argument("--salt", default=os.environ.get("RESEARCH_SALT"))
     ap.add_argument("--out", default="data/export")
     ap.add_argument("--since", default=None, help="ISO date, e.g. 2026-09-01")
+    ap.add_argument("--protocol-hash", default=None, help="Export the new Admission/A/B/C longitudinal contract, scoped to one frozen protocol; no raw responses")
     args = ap.parse_args()
 
-    if not args.mongo_uri:
+    if not args.mongo_uri and not args.protocol_hash:
         raise SystemExit("MONGO_URI required")
     if not args.salt:
         raise SystemExit("RESEARCH_SALT required — refusing to export identifiable data")
 
     from pymongo import MongoClient
+    if args.protocol_hash:
+        import re
+        from longitudinal_export import project_longitudinal, read_longitudinal
+        uri, name = os.environ.get("RESEARCH_MONGO_URI"), os.environ.get("RESEARCH_MONGO_DB")
+        if not re.fullmatch(r"[a-f0-9]{64}", args.protocol_hash) or not uri or not name or name.lower() == os.environ.get("MONGO_DB", "viettalk").lower():
+            raise SystemExit("Longitudinal export requires one valid protocol hash and explicit isolated RESEARCH_MONGO_URI/RESEARCH_MONGO_DB")
+        if len(args.salt) < 32:
+            raise SystemExit("Export pseudonym key must contain at least 32 characters")
+        from pymongo.read_concern import ReadConcern
+        client = MongoClient(uri)
+        try:
+            with client.start_session() as session:
+                with session.start_transaction(read_concern=ReadConcern("snapshot")):
+                    payload = project_longitudinal(read_longitudinal(client[name], args.protocol_hash, session), args.salt)
+            os.makedirs(args.out, exist_ok=True)
+            with open(os.path.join(args.out, "longitudinal.json"), "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
+            print("Restricted longitudinal export written; raw responses and external evidence references excluded. Not validated research results.")
+        finally:
+            client.close()
+        return
     db = MongoClient(args.mongo_uri).get_default_database()
 
     q = {}

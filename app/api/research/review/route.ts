@@ -35,6 +35,8 @@ import { initialResearchSm2State, transitionResearchSm2State } from "@/lib/resea
 import { scoreResearchAnswer } from "@/lib/researchAnswerScoring";
 import { runResearchTransaction } from "@/lib/researchTransaction";
 import { transitionResearchTimingState } from "@/lib/researchTiming";
+import { submitStudyPractice } from "@/lib/studyPractice";
+import { requireStudyCredentialEnvironment } from "@/lib/studyStore";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +91,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  try { requireStudyCredentialEnvironment(req.headers.get("authorization")); } catch { return badRequest("Study disabled", 404); }
   let body: ReviewRequest;
   try {
     body = await req.json();
@@ -124,6 +127,7 @@ export async function POST(req: NextRequest) {
     const participant = await Participant.findOne({ participantCode }).lean();
     if (!participant) return badRequest("Unknown participant", 403);
     if ((participant as any).dropoutAt) return badRequest("Participant has withdrawn", 403);
+    if ((participant as any).studyAllocationId) return submitStudyPractice(req, participant, body);
 
     // 2. Idempotency precedes receipt consumption: an offline retry after a
     // successful write returns the original outcome even though its receipt was

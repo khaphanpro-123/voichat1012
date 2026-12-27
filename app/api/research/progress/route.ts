@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
 
     const participant = await Participant.findOne({ participantCode }).lean();
     if (!participant) return badRequest("Unknown participant", 403);
+    if ((participant as any).studyAllocationId) return badRequest("Use the scoped longitudinal study progress endpoint", 409);
     const p: any = participant;
 
     const now = new Date();

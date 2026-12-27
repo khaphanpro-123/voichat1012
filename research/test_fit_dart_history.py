@@ -85,3 +85,15 @@ def test_stale_snapshot_and_inconsistent_receipt_lag_are_blocked():
     third["dPrev"] = 2
     with pytest.raises(ValueError, match="dPrev disagrees"):
         to_arrays([first, second, third])
+
+
+def test_delayed_grading_keeps_elapsed_time_anchored_to_actual_completion():
+    first, second = event("a", "x", 0, 3), event("a", "x", 2, 0)
+    first["completedAt"] = first["createdAt"]
+    first["gradedAt"] = event("a", "x", 1, 0)["createdAt"]
+    first["createdAt"] = first["gradedAt"]
+    delta = to_arrays([first, second])[2]
+    assert delta[0] == pytest.approx(2 - 59 / 86400)
+    first["gradedAt"] = event("a", "x", 3, 0)["createdAt"]
+    with pytest.raises(ValueError, match="unavailable"):
+        to_arrays([first, second])

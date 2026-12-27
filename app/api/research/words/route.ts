@@ -16,6 +16,8 @@ import { getAuthUser } from "@/lib/auth";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { reviewsForAge } from "@/lib/materialApprovalStore";
 import { isApproved } from "@/lib/materialApproval";
+import { studyWordResponse } from "@/lib/studyPractice";
+import { requireStudyCredentialEnvironment } from "@/lib/studyStore";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ export async function GET(req: NextRequest) {
   const isAdmin = adminUser && (adminUser as any).role === "admin";
 
   if (!participant && !isAdmin) return unauthorized();
+  try { requireStudyCredentialEnvironment(req.headers.get("authorization")); } catch { return NextResponse.json({ message: "Study disabled" }, { status: 404 }); }
 
   const { searchParams } = new URL(req.url);
   const bandFilter = searchParams.get("band") as "B1" | "B2" | null;
@@ -43,6 +46,7 @@ export async function GET(req: NextRequest) {
   if (participant) {
     const { Participant } = await getResearchModels();
     const person = await Participant.findOne({ participantCode: participant }).lean();
+    if ((person as any)?.studyAllocationId) return studyWordResponse(req, person);
     const age = (person as any)?.ageGroup;
     if (!age || (person as any)?.dropoutAt) return NextResponse.json({ message: "Material review required" }, { status: 409 });
     const reviews = await reviewsForAge(age);

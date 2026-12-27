@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
     const participant = await Participant.findOne({ participantCode }).lean();
     if (!participant) return bad("Unknown participant", 403);
     if ((participant as any).dropoutAt) return bad("Participant has withdrawn", 403);
+    if ((participant as any).studyAllocationId) return bad("Use the frozen longitudinal study schedule", 409);
 
     const ageGroup = (participant as any).ageGroup as AgeGroupId | undefined;
     if (!ageGroup) {

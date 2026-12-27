@@ -100,8 +100,8 @@ buttons are labelled simulations. No database or model is called.
 
 Before a real study: validate age/accessibility and forms with educators, approve
 the target training banks and meaning links, specify the estimand and delay,
-complete the separately authorized allocation/Participant transition after
-the pre-baseline Admission flow below, test indexes/transactions on an isolated
+review and configure the separately attested longitudinal allocation/Participant
+transition after the pre-baseline Admission flow below, test indexes/transactions on an isolated
 database, establish blind manual scoring/adjudication and export the new event
 contract. No real enrollment flow, real approvals, real scores or learning
 effects are claimed by these synthetic tests.
@@ -137,11 +137,12 @@ deployment-level abuse controls still need validation before real use.
 
 The baseline assessment path locks Admission status/epoch in the same transaction
 as its receipt. It cannot serve practice, B or C, and never mints the legacy full
-study credential. The authorized post-baseline allocation step remains separate
-and is not implemented by pretending the learner has completed an assessment or
-has an estimated CEFR. New unclassified entries also cannot silently enter the
-legacy CEFR-dependent timing/task heuristic. The existing model feature policy
-needs an explicit reviewed treatment of missing CEFR before intervention use.
+study credential. The post-baseline prototype is separate and gated: it never fabricates a
+completed assessment, pretest total or estimated CEFR to satisfy legacy schemas.
+New unclassified entries cannot enter the legacy CEFR-dependent heuristic. The
+longitudinal protocol must explicitly select the reviewed missing-feature policy
+with zero coefficients for unmeasured CEFR/frequency/judge features; this is a
+candidate specification, not validation of those design choices.
 
 New Admission operations require explicit `RESEARCH_MONGO_URI` and
 `RESEARCH_MONGO_DB` different from the application database, plus
@@ -152,3 +153,73 @@ models the workflow using public authored examples and browser memory; its
 teacher/learner selector is a simulation, not authentication. Viewing practice
 examples in this demo means it cannot be used as a blinded vocabulary outcome
 test. There is no real participant or research result in these fixtures.
+
+
+## Longitudinal chain prototype (default off)
+
+The primary paper source remains the canonical Word SHA-256
+`70acdb224f78dfb5b426d98a6c56ab276d9626677e09d21b3d6ad9295a8ebab8`.
+Sections 5–6 distinguish predictions from policy effects. This release implements
+one candidate matched-WHEN chain, not all ACIS/RPTS or HH/HAI experiments.
+Conflicting historical 60-word/CEFR/week schedules in appendices are not silently
+made current requirements.
+
+1. Teacher reviews the six authored word-senses for the relevant group and the
+   entire A/B/C forms and curriculum mapping. Admission and baseline A use the
+   existing pre-allocation path.
+2. `/teaching/study-allocation` freezes an explicitly supplied manifest after the
+   teacher attests an external approved protocol reference. The server validates
+   actual content hashes and review revisions. A recorded attestation does not
+   authenticate or establish the external scientific/ethics approval itself.
+3. Allocation requires the original submitted Admission A receipt. The teacher
+   records an assignment from an external sequence and its source reference;
+   manual data entry is not claimed to be randomization. The immutable hash
+   binds age group, weights, omitted unmeasured features, WHAT/HOW, materials,
+   form hashes, practice and assessment windows. No CEFR or overall pretest score
+   is inferred. A one-use handoff invitation gives study access, with epoch-based
+   reissue/revocation, at `/research/journey`.
+4. Study practice uses common least-completed-due WHAT and a common approved,
+   count-based task cycle HOW in HLR/DART. There is no DART-only epsilon
+   exploration or arm probability in WHAT/HOW. Actual due dates can differ as a
+   consequence of WHEN, which remains part of the intervention. This mode does
+   not claim to be a trained knowledge-tracing ACIS or an optimized RPTS.
+5. Recognition/cloze use exact reviewed keys. Productive practice remains pending
+   until an authorized teacher records an outcome under the frozen human rubric
+   and criterion reference. No substring match or LLM score is a gold standard.
+   Only completed/scored practice counts toward the required per-item exposure.
+6. Teacher completion checks actual coverage and that the fixed practice closing
+   time has passed. B and C use server time and the actual practice-completion
+   milestone. Missing B does not erase C. No browser clock can open real stages.
+7. Export is limited to an admin and one protocol cohort. The original
+   unallocated A is linked by receipt ID, not copied into an allocated arm.
+   `/api/teaching/study-export` downloads restricted JSON under a snapshot read;
+   credentials, invitation digests, external permission/assignment references,
+   absolute event timestamps and response text are excluded. Relative event
+   times, versioned decisions and pending scores remain distinguishable.
+   These pseudonymous records must not be called anonymous/public data.
+
+Offline equivalent: `python research/export_logs.py --protocol-hash <hash> --out <restricted-directory>`.
+This new mode requires explicit `RESEARCH_MONGO_URI`, `RESEARCH_MONGO_DB` and a
+separate export pseudonym key via `RESEARCH_SALT`; it writes `longitudinal.json`.
+Without the new option the historical exporter remains a legacy contract and
+must not be used to infer missing A/B/C outcomes.
+
+New real operations additionally require `RESEARCH_LONGITUDINAL_ENABLED=true`;
+research/admission flags, isolated database, keys, access roles and separately
+applicable response-retention authorization remain required. Preview explicitly
+keeps all research/admission/longitudinal flags and raw-response storage false,
+with paid AI disabled. Production is not changed by this work.
+
+`/demo/study-cycle` is available only in Preview/development. It uses the same
+pure policy/time-window functions but only browser-memory authored fixtures.
+Its approval buttons, manual arm choice, accelerated clock and fixed recall
+pattern are all labelled synthetic. It can download a synthetic event bundle.
+It makes no network/model/DB calls. Public demo forms are exposed drafts and may
+not later be described as previously unseen baseline instruments.
+
+Unit/service/route tests use in-memory model mocks and do not prove real Mongo
+transaction, index, race or retention behavior. Before any real study, validate
+the instruments and permissions, run the complete isolated-database workflow,
+check concurrent revoke/withdraw/grade/submit behavior and complete appropriate
+blinded independent scoring/adjudication. No participant data, effects, IRB,
+preregistration or learned model are claimed by this release.

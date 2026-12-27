@@ -10,6 +10,8 @@ import { getAuthUser } from "@/lib/auth";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { reviewsForAge } from "@/lib/materialApprovalStore";
 import { isApproved } from "@/lib/materialApproval";
+import { studyWordResponse } from "@/lib/studyPractice";
+import { requireStudyCredentialEnvironment } from "@/lib/studyStore";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,7 @@ export async function GET(
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
   }
 
+  try { requireStudyCredentialEnvironment(req.headers.get("authorization")); } catch { return NextResponse.json({ message: "Study disabled" }, { status: 404 }); }
   const word = getWordById(params.wordId);
   if (!word) {
     return NextResponse.json({ success: false, message: `Word ${params.wordId} not found` }, { status: 404 });
@@ -33,6 +36,7 @@ export async function GET(
   if (participant) {
     const { Participant } = await getResearchModels();
     const person = await Participant.findOne({ participantCode: participant }).lean();
+    if ((person as any)?.studyAllocationId) return studyWordResponse(req, person, params.wordId);
     const age = (person as any)?.ageGroup;
     const reviews = age ? await reviewsForAge(age) : [];
     if (!age || (person as any)?.dropoutAt || !isApproved(word, reviews.find(r => r.itemId === word.id), age)) {

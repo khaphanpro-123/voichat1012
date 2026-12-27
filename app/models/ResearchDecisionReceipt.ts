@@ -22,6 +22,7 @@ export interface IResearchDecisionReceipt extends Document {
   featureNames?: string[];
   dPrev?: number;
   materialApproval?: Record<string, unknown>;
+  studyAllocationId?: string; protocolHash?: string; displayedAt?: Date;
   schedulerVersion: string;
   weightsVersion: string;
   taskPromptHash: string;
@@ -56,6 +57,7 @@ const ResearchDecisionReceiptSchema = new Schema<IResearchDecisionReceipt>({
   featureNames: [String],
   dPrev: Number,
   materialApproval: Schema.Types.Mixed,
+  studyAllocationId: String, protocolHash: String, displayedAt: Date,
   schedulerVersion: { type: String, required: true },
   weightsVersion: { type: String, required: true },
   taskPromptHash: { type: String, required: true },

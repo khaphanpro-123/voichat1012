@@ -23,7 +23,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { generateRetrievalTask } from "@/lib/retrievalTaskGenerator";
-import { verifyRequest } from "@/lib/participantAuth";
+import { verifyRequest, getParticipantStudyEpoch } from "@/lib/participantAuth";
 import type { RetrievalType } from "@/lib/dart";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (getParticipantStudyEpoch(req.headers.get("authorization")) !== null) return badRequest("Use the frozen, reviewed longitudinal study task endpoint", 409);
   let body: GenerateRequest;
   try {
     body = await req.json();

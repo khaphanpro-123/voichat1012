@@ -22,7 +22,9 @@ const ResearchTimingStateSchema = new Schema<IResearchTimingState>({
   vocabularyId: { type: String, required: true },
   condition: { type: String, enum: ["hlr", "dart"], required: true },
   stateVersion: { type: String, required: true },
-  interval: { type: Number, required: true, min: 1 },
+  // Longitudinal protocols explicitly configure hour-level intervals; legacy
+  // transitions retain their own >=1-day rule.
+  interval: { type: Number, required: true, min: 0 },
   nextReviewDate: { type: Date, required: true, index: true },
   lastRetrievalType: { type: Number, required: true, min: 0, max: 3 },
   halfLife: { type: Number, required: true, min: 0 },

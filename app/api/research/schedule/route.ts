@@ -18,6 +18,8 @@ import { isApproved, materialHash, MATERIAL_VERSION } from "@/lib/materialApprov
 import { reviewsForAge } from "@/lib/materialApprovalStore";
 import { DEFAULT_DART_WEIGHTS, halfLife, predictRecall } from "@/lib/dart";
 import { getDartWeights } from "@/lib/dartWeights";
+import { issueStudyPractice } from "@/lib/studyPractice";
+import { requireStudyCredentialEnvironment } from "@/lib/studyStore";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ function badRequest(message: string, status = 400) {
 export async function POST(req: NextRequest) {
   const participantCode = verifyRequest(req.headers.get("authorization"));
   if (!participantCode) return badRequest("Missing or invalid Authorization: Bearer token", 401);
+  try { requireStudyCredentialEnvironment(req.headers.get("authorization")); } catch { return badRequest("Study disabled", 404); }
 
   let body: { vocabularyId?: unknown };
   try {
@@ -57,6 +60,7 @@ export async function POST(req: NextRequest) {
     const participant = await Participant.findOne({ participantCode }).lean();
     if (!participant) return badRequest("Unknown participant", 403);
     if ((participant as any).dropoutAt) return badRequest("Participant has withdrawn", 403);
+    if ((participant as any).studyAllocationId) return issueStudyPractice(req, participant, body);
 
     const condition = (participant as any).condition as SchedulerName;
     if (!["sm2", "hlr", "dart"].includes(condition)) {

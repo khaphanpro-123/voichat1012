@@ -55,6 +55,8 @@ def load_mongo(uri, min_delta=0.0):
         "retrievalType": 1, "recall": 1, "condition": 1, "responseTimeMs": 1,
         "vocabularyId": 1, "createdAt": 1, "scheduledAt": 1,
         "featureSnapshotAt": 1, "featureNames": 1, "completed": 1,
+        "completedAt": 1, "gradedAt": 1,
+        "dPrev": 1,
     })
     return [dict(r, _id=str(r.get("_id", ""))) for r in cur]
 
@@ -99,7 +101,10 @@ def to_arrays(rows, drop_first_exposure=True):
         kind = row.get("retrievalType")
         if type(kind) is not int or kind not in (0, 1, 2, 3):
             raise ValueError("Completed event needs valid retrievalType")
-        completed = _time(row.get("createdAt"), "createdAt")
+        completed = _time(row.get("completedAt") or row.get("createdAt"), "completedAt/createdAt")
+        available = _time(row.get("gradedAt") or row.get("createdAt"), "gradedAt/createdAt")
+        if available < completed:
+            raise ValueError("Grade availability precedes completion")
         prediction = _time(row.get("scheduledAt"), "scheduledAt")
         snapshot = _time(row.get("featureSnapshotAt"), "featureSnapshotAt")
         if snapshot > prediction or prediction >= completed:
@@ -109,7 +114,7 @@ def to_arrays(rows, drop_first_exposure=True):
             raise ValueError("Explicit featureNames/vector must match six-feature serving contract")
         if any(type(v) not in (float, int) or not np.isfinite(v) for v in fv):
             raise ValueError("Non-finite or nonnumeric feature vector")
-        histories[(user, str(item))].append((completed, prediction, snapshot, row))
+        histories[(user, str(item))].append((completed, prediction, snapshot, {**row, "_availableAt": available}))
 
     keep = []
     for (user, item), events in histories.items():
@@ -126,6 +131,8 @@ def to_arrays(rows, drop_first_exposure=True):
                     raise ValueError("Snapshot predates a completed event needed at prediction")
                 continue
             previous = prior[-1]
+            if previous[3]["_availableAt"] >= snapshot:
+                raise ValueError("Prior completed grade unavailable at feature snapshot")
             if any(snapshot < event[0] < prediction for event in events):
                 raise ValueError("Stale snapshot: history changed before prediction")
             if row.get("dPrev") is not None and row["dPrev"] != previous[3]["retrievalType"]:
