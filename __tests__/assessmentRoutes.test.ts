@@ -4,26 +4,32 @@ import { POST } from "@/app/api/research/assessments/route";
 import { verifyRequest } from "@/lib/participantAuth";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { assessmentModels } from "@/lib/assessmentStore";
+import { verifyBaselineCredential } from "@/lib/admission";
+import { admissionModel } from "@/lib/admissionStore";
 import { getAgeAssessment, hashAssessmentForm, type AssessmentStage } from "@/lib/ageAssessments";
 
 jest.mock("@/lib/participantAuth", () => ({ verifyRequest: jest.fn() }));
 jest.mock("@/lib/researchDbModels", () => ({ getResearchModels: jest.fn() }));
 jest.mock("@/lib/assessmentStore", () => ({ assessmentModels: jest.fn() }));
+jest.mock("@/lib/admission", () => ({ verifyBaselineCredential: jest.fn() }));
+jest.mock("@/lib/admissionStore", () => ({ admissionModel: jest.fn() }));
 // Curriculum linkage is separately unit-tested; these tests isolate route
 // receipt, authorization and chronology behavior.
 jest.mock("@/lib/assessmentCurriculum", () => ({ requireAssessmentCurriculum: jest.fn(async () => undefined) }));
 
 type Row = Record<string, any>;
 let person: Row, plan: Row, receipts: Row[], approvalStatus: string, approvalRevision: number;
-let Participant: Row, Approval: Row, Plan: Row, Receipt: Row, session: Row;
+let Participant: Row, Approval: Row, Plan: Row, Receipt: Row, session: Row, Admission: Row, admission: Row;
 const participantCode = "synthetic-participant";
 const oldResearchFlag = process.env.DART_RESEARCH_ENABLED;
 const oldStorageFlag = process.env.ASSESSMENT_ALLOW_TEXT_RESPONSES;
+const oldAdmissionFlag = process.env.RESEARCH_ADMISSION_ENABLED;
 
 function chain(value: unknown) { const q: Row = { session: jest.fn(() => q), lean: jest.fn(async () => value) }; return q; }
 function matches(row: Row, filter: Row) {
   return Object.entries(filter).every(([key, expected]) => {
     if (expected && typeof expected === "object" && "$exists" in expected) return (row[key] !== undefined) === expected.$exists;
+    if (expected && typeof expected === "object" && "$gt" in expected) return new Date(row[key]) > new Date(expected.$gt);
     return row[key] === expected;
   });
 }
@@ -45,6 +51,8 @@ function answers(stage: AssessmentStage = "A") {
 beforeEach(() => {
   jest.clearAllMocks(); jest.useFakeTimers(); jest.setSystemTime(new Date("2026-01-02T00:00:00Z"));
   process.env.DART_RESEARCH_ENABLED = "true"; process.env.ASSESSMENT_ALLOW_TEXT_RESPONSES = "true";
+  process.env.RESEARCH_ADMISSION_ENABLED = "true";
+  (verifyBaselineCredential as jest.Mock).mockReturnValue(null);
   (verifyRequest as jest.Mock).mockReturnValue(participantCode);
   person = { participantCode, ageGroup: "g7_9", condition: "dart" };
   plan = { _id: "synthetic-plan", participantCode, ageGroup: "g7_9", approvedBy: "synthetic-teacher",
@@ -57,6 +65,11 @@ beforeEach(() => {
     try { return await cb(); } catch (e) { receipts = original; throw e; }
   }) };
   Participant = { findOne: jest.fn(() => chain(person)), updateOne: jest.fn(async () => ({ matchedCount: 1, modifiedCount: 1 })) };
+  admission = { _id: "synthetic-admission-row", admissionId: "synthetic-admission", participantCode,
+    ageGroup: "g7_9", status: "claimed", credentialEpoch: 1, credentialExpiresAt: new Date("2026-01-02T20:00:00Z") };
+  Admission = { findOne: jest.fn((filter: Row) => chain(matches(admission, filter) ? admission : null)),
+    updateOne: jest.fn(async () => ({ matchedCount: 1, modifiedCount: 1 })) };
+  (admissionModel as jest.Mock).mockResolvedValue(Admission);
   Approval = { findOne: jest.fn(({ formId }: Row) => {
     const stage = formId.slice(-1) as AssessmentStage;
     const form = getAgeAssessment("g7_9", stage);
@@ -86,6 +99,7 @@ afterEach(() => { jest.useRealTimers(); });
 afterAll(() => {
   if (oldResearchFlag === undefined) delete process.env.DART_RESEARCH_ENABLED; else process.env.DART_RESEARCH_ENABLED = oldResearchFlag;
   if (oldStorageFlag === undefined) delete process.env.ASSESSMENT_ALLOW_TEXT_RESPONSES; else process.env.ASSESSMENT_ALLOW_TEXT_RESPONSES = oldStorageFlag;
+  if (oldAdmissionFlag === undefined) delete process.env.RESEARCH_ADMISSION_ENABLED; else process.env.RESEARCH_ADMISSION_ENABLED = oldAdmissionFlag;
 });
 
 test("default off returns 404 and guest returns 401 before database access", async () => {
@@ -204,4 +218,33 @@ test("new approval supersedes unsubmitted active receipt with its new hash revis
   expect(receipts).toHaveLength(2);
   expect(receipts[0].isActive).toBe(false); expect(receipts[0].closedReason).toBe("superseded-before-submission");
   expect(receipts[1].approvalRevision).toBe(2);
+});
+
+function baselineAuth() {
+  (verifyRequest as jest.Mock).mockReturnValue(null);
+  (verifyBaselineCredential as jest.Mock).mockReturnValue({ admissionId: admission.admissionId, epoch: 1, purpose: "baseline-only" });
+}
+test("baseline-only admission issues A without accessing or fabricating Participant", async () => {
+  baselineAuth(); const response = await issue("A");
+  expect(response.form.stage).toBe("A");
+  expect(getResearchModels).not.toHaveBeenCalled(); expect(Participant.findOne).not.toHaveBeenCalled();
+  expect(receipts[0]).toMatchObject({ subjectType: "admission", admissionId: admission.admissionId, admissionEpoch: 1, condition: "unallocated" });
+  expect(receipts[0]).not.toHaveProperty("cefrLevel"); expect(receipts[0]).not.toHaveProperty("pretestScore");
+});
+test.each(["B", "C"])("baseline-only admission cannot issue %s", async stage => {
+  baselineAuth(); expect((await call({ action: "issue", stage })).status).toBe(403);
+  expect(Receipt.create).not.toHaveBeenCalled(); expect(getResearchModels).not.toHaveBeenCalled();
+});
+test.each(["revoked", "withdrawn", "old-epoch"])("%s admission credential is denied by stored authority", async state => {
+  baselineAuth(); if (state === "old-epoch") admission.credentialEpoch = 2; else admission.status = state;
+  expect((await call({ action: "issue", stage: "A" })).status).toBe(403);
+  expect(Receipt.create).not.toHaveBeenCalled();
+});
+test("admission feature gate blocks baseline credentials while legacy participant route remains available", async () => {
+  delete process.env.RESEARCH_ADMISSION_ENABLED; baselineAuth();
+  expect((await call({ action: "issue", stage: "A" })).status).toBe(403);
+  expect(admissionModel).not.toHaveBeenCalled(); expect(getResearchModels).not.toHaveBeenCalled();
+  (verifyRequest as jest.Mock).mockReturnValue(participantCode);
+  expect((await call({ action: "issue", stage: "A" })).status).toBe(200);
+  expect(Participant.findOne).toHaveBeenCalled();
 });

@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import type { AgeGroupId } from "./acis";
-import type { WordEntry } from "./wordBank";
+import type { ResearchVocabularyEntry as WordEntry } from "./researchVocabulary";
 
 export const MATERIAL_VERSION = "wordbank-reviewed@1";
 export const STUDY_ID = "dart-framework-v1";
@@ -16,6 +16,7 @@ export function materialHash(word: WordEntry): string {
 
 export function isApproved(word: WordEntry, review: MaterialReview | null | undefined, ageGroup: string): review is MaterialReview {
   return !!review && review.status === "approved" && review.ageGroup === ageGroup &&
+    (!("ageGroup" in word) || word.ageGroup===ageGroup) &&
     review.itemId === word.id && review.contentHash === materialHash(word) &&
     !!review.reviewedBy && !!review.reviewedAt && review.allowedTypes.length > 0 &&
     review.allowedTypes.every(t => [0, 1, 2, 3].includes(t) && review.tasks.some(x => x.type === t && x.prompt.trim() && x.expectedAnswer.trim()));

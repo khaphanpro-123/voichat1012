@@ -25,7 +25,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { materialReviewModel, reviewScope } from "@/lib/materialApprovalStore";
 import { isApproved } from "@/lib/materialApproval";
-import { getWordById } from "@/lib/wordBank";
+import { getResearchWordById as getWordById } from "@/lib/researchVocabulary";
 import { connectResearchDB } from "@/lib/researchDb";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { hashPrompt, getWeightsVersion } from "@/lib/researchVersion";
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
         console.error(`[research/review] receipt arm mismatch for ${participantCode}`);
         throw new Error("RECEIPT_UNAVAILABLE");
       }
-      if (hashPrompt(body.taskPrompt) !== (receipt as any).taskPromptHash) {
+      if (typeof body.taskPrompt!=="string" || hashPrompt(body.taskPrompt) !== (receipt as any).taskPromptHash) {
         throw new Error("RECEIPT_PROMPT_MISMATCH");
       }
 
@@ -178,13 +178,6 @@ export async function POST(req: NextRequest) {
         : 0;
       const recall = scoreResearchAnswer({
         retrievalType: (receipt as any).retrievalType,
-        taskPolicyVersion: (receipt as any).taskPolicyVersion,
-        heuristicRetrievalType: (receipt as any).heuristicRetrievalType,
-        explorationEpsilon: (receipt as any).explorationEpsilon,
-        explorationDraw: (receipt as any).explorationDraw,
-        explorationSelected: (receipt as any).explorationSelected,
-        explorationEligibleTypes: (receipt as any).explorationEligibleTypes,
-        explorationSelectionDraw: (receipt as any).explorationSelectionDraw,
         expectedAnswer: (receipt as any).expectedAnswer,
         word: (receipt as any).word,
         answerText: body.answerText,
@@ -196,6 +189,13 @@ export async function POST(req: NextRequest) {
         word: (receipt as any).word,
         deltaDays: serverDeltaDays,
         retrievalType: (receipt as any).retrievalType,
+        taskPolicyVersion: (receipt as any).taskPolicyVersion,
+        heuristicRetrievalType: (receipt as any).heuristicRetrievalType,
+        explorationEpsilon: (receipt as any).explorationEpsilon,
+        explorationDraw: (receipt as any).explorationDraw,
+        explorationSelected: (receipt as any).explorationSelected,
+        explorationEligibleTypes: (receipt as any).explorationEligibleTypes,
+        explorationSelectionDraw: (receipt as any).explorationSelectionDraw,
         featureVector: (receipt as any).featureVector,
         featureSnapshotAt: (receipt as any).featureSnapshotAt,
         featureNames: (receipt as any).featureNames,

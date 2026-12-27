@@ -14,7 +14,7 @@ export default function Demo({ forms }: { forms: PublicAssessmentForm[] }) {
   return <main style={{ minHeight: "100vh", background: "#eef3f9", color: "#18334b", padding: "36px 5%", fontSize: 18 }}><div style={{ maxWidth: 1050, margin: "auto" }}>
     <p>VIETTALK · BỘ ĐO BẢN NHÁP · MÔ PHỎNG TRONG TRÌNH DUYỆT</p><h1 style={{ fontSize: 40 }}>Pretest → luyện tập → posttest → trì hoãn</h1>
     <p>4 nhóm tuổi · 3 dạng đề · 6 mục từ mỗi đề. Đây là số lượng nguyên mẫu để bạn duyệt, chưa phải công cụ đo đã xác thực. Mọi thao tác và câu trả lời chỉ ở bộ nhớ trang; không gửi lên máy chủ.</p>
-    <p><a href="/demo/research-framework">← Demo khung DART</a> · <a href="/teaching/assessment-review">Trang giáo viên duyệt thật (cần quyền riêng)</a></p>
+    <p><a href="/demo/research-framework">← Demo khung DART</a> · <a href="/demo/admissions">Duyệt ngân hàng theo tuổi và cấp mã trước pretest</a> · <a href="/teaching/assessment-review">Trang giáo viên duyệt thật (cần quyền riêng)</a></p>
     <section style={{ background: "white", padding: 24, borderRadius: 16 }}><label>Nhóm tuổi <select value={age} onChange={e => { setAge(e.target.value); resetView(); setPracticeEnded(false); setElapsed(0); }}>
       {[['g7_9','7–9'],['g11_12','11–12'],['g15_16','15–16'],['g18_19','18–19']].map(([id,text]) => <option key={id} value={id}>{text}</option>)}</select></label>{" "}
       <label>Dạng đề <select value={stage} onChange={e => { setStage(e.target.value as AssessmentStage); resetView(); }}>{(["A","B","C"] as const).map(s => <option key={s} value={s}>{labels[s]}</option>)}</select></label>

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { AGE_GROUP_IDS } from "@/lib/acis";
-import { getActiveWords, getWordById } from "@/lib/wordBank";
+import { getResearchWordsForAge, getResearchWordById as getWordById } from "@/lib/researchVocabulary";
 import { materialHash, MATERIAL_VERSION, STUDY_ID, validateTasks } from "@/lib/materialApproval";
 import { materialReviewModel, reviewScope } from "@/lib/materialApprovalStore";
+import { draftPracticeTasks } from "@/lib/agePracticeDrafts";
 
 async function teacher(req: NextRequest) {
   if (process.env.DART_RESEARCH_ENABLED !== "true" || !process.env.NEXTAUTH_SECRET) return null;
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!AGE_GROUP_IDS.includes(ageGroup as any)) return NextResponse.json({ message: "Invalid age group" }, { status: 400 });
   const Model = await materialReviewModel();
   const reviews = await Model.find(reviewScope(ageGroup)).lean();
-  return NextResponse.json({ words: getActiveWords().map(word => ({ word, contentHash: materialHash(word),
+  return NextResponse.json({ words: getResearchWordsForAge(ageGroup).map(word => ({ word, contentHash: materialHash(word), draftTasks:draftPracticeTasks(word),
     review: reviews.find((r: any) => r.itemId === word.id) ?? null })) });
 }
 export async function POST(req: NextRequest) {
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const word = getWordById(body.itemId);
-    if (!word || !AGE_GROUP_IDS.includes(body.ageGroup) || !["approved", "rejected", "revoked"].includes(body.status) ||
+    if (!word || ("ageGroup" in word && word.ageGroup!==body.ageGroup) || !AGE_GROUP_IDS.includes(body.ageGroup) || !["approved", "rejected", "revoked"].includes(body.status) ||
         body.contentHash !== materialHash(word) || !Number.isInteger(body.revision) || body.revision < 0) throw new Error("Invalid or stale review");
     if (body.status === "approved") validateTasks(body.tasks, body.allowedTypes);
     const Model = await materialReviewModel();

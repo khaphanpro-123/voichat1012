@@ -44,6 +44,7 @@ function bad(msg: string, status = 400) {
 }
 
 export async function POST(req: NextRequest) {
+  return NextResponse.json({success:false,code:"legacy_enrol_closed",message:"Use a teacher-issued baseline invitation. Code-only recovery and legacy CEFR enrollment are closed."},{status:409});
   let body: EnrolRequest;
   try {
     body = await req.json();

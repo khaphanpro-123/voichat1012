@@ -4,7 +4,7 @@
 // Auth: participant token OR admin session.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getWordById, toPublicWordEntry } from "@/lib/wordBank";
+import { getResearchWordById as getWordById, publicResearchWord } from "@/lib/researchVocabulary";
 import { verifyRequest } from "@/lib/participantAuth";
 import { getAuthUser } from "@/lib/auth";
 import { getResearchModels } from "@/lib/researchDbModels";
@@ -40,5 +40,5 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ success: true, word: toPublicWordEntry(word) });
+  return NextResponse.json({ success: true, word: publicResearchWord(word) });
 }

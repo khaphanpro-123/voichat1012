@@ -5,7 +5,8 @@ import { assessmentModels } from "@/lib/assessmentStore";
 import { validateAssessmentPlan } from "@/lib/assessmentPolicy";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { requireAssessmentCurriculum } from "@/lib/assessmentCurriculum";
-import { getActiveWords } from "@/lib/wordBank";
+import { getResearchWordsForAge } from "@/lib/researchVocabulary";
+import { admissionModel } from "@/lib/admissionStore";
 import { reviewsForAge } from "@/lib/materialApprovalStore";
 import { isApproved } from "@/lib/materialApproval";
 const ages = ["g7_9", "g11_12", "g15_16", "g18_19"];
@@ -21,9 +22,9 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("participantCode");
   const plan = code ? await Plan.findOne({ participantCode: code, ageGroup: age }).lean() : null;
   const materialReviews = await reviewsForAge(age);
-  const materials = getActiveWords().flatMap(word => {
+  const materials = getResearchWordsForAge(age).flatMap(word => {
     const r = materialReviews.find(x => x.itemId === word.id);
-    return isApproved(word, r, age) ? [{ itemId: word.id, word: word.word, definition: word.definition, revision: r.revision }] : [];
+    return isApproved(word, r, age) ? [{ itemId: word.id, word: word.word, definition: word.definition, senseId:word.senseId, targetId:word.targetId, viDefinition:word.viDefinition, revision: r.revision }] : [];
   });
   return NextResponse.json({ forms, plan, materials });
 }
@@ -43,7 +44,8 @@ export async function POST(req: NextRequest) {
       values = { ...key, formHash: b.formHash, status: b.status, reviewedBy: actor.sub, reviewedAt: new Date(), note: String(b.note ?? "").slice(0,2000) };
     } else if (b.action === "plan") {
       const { Participant } = await getResearchModels();
-      const person = await Participant.findOne({ participantCode: b.participantCode }).lean();
+      let person = await Participant.findOne({ participantCode: b.participantCode }).lean() as any;
+      if(!person){const Admission=await admissionModel();const a=await Admission.findOne({participantCode:b.participantCode,status:{$in:["invited","claimed"]}}).lean() as any;person=a?{ageGroup:a.ageGroup}:null;}
       if (!person || (person as any).dropoutAt || (person as any).ageGroup !== b.ageGroup) throw new Error("Participant/group mismatch");
       for (const date of [b.baselineClosesAt, b.trainingCompletedAt].filter(Boolean)) {
         if (typeof date !== "string" || !/(Z|[+-]\d\d:\d\d)$/.test(date)) throw new Error("Explicit timezone required");
@@ -51,6 +53,7 @@ export async function POST(req: NextRequest) {
       const previous = await Plan.findOne({ participantCode: b.participantCode }).lean() as any;
       if (b.confirmCurriculum !== true || !Array.isArray(b.curriculumLinks)) throw new Error("Teacher sense attestation required");
       const curriculumLinks = b.curriculumLinks.map((x: any) => ({ targetId: x.targetId, materialItemId: x.materialItemId,
+        materialSenseId:x.materialSenseId,
         materialRevision: x.materialRevision, confirmedSense: x.confirmedSense, senseConfirmedBy: actor.sub!, senseConfirmedAt: new Date() }));
       await requireAssessmentCurriculum(getAgeAssessment(b.ageGroup, "A"), curriculumLinks);
       values = { participantCode: b.participantCode, ageGroup: b.ageGroup, baselineClosesAt: b.baselineClosesAt,

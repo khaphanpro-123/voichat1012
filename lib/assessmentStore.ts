@@ -25,6 +25,7 @@ const receiptSchema = new mongoose.Schema({
   receiptId: { type: String, required: true, unique: true }, participantCode: { type: String, required: true },
   stage: { type: String, enum: ["A", "B", "C"], required: true }, ageGroup: String,
   condition: String,
+  subjectType: String, admissionId: String, admissionEpoch: Number,
   formId: String, formHash: String, formVersion: String, approvalRevision: Number, planRevision: Number,
   issuedAt: Date, expiresAt: Date, displayedAt: Date, submittedAt: Date,
   isActive: { type: Boolean, default: true }, closedReason: String,

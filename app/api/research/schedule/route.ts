@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectResearchDB } from "@/lib/researchDb";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { verifyRequest } from "@/lib/participantAuth";
-import { getWordById } from "@/lib/wordBank";
+import { getResearchWordById as getWordById } from "@/lib/researchVocabulary";
 import { buildFeatureVector } from "@/lib/dart";
 import { decideTaskType, RETRIEVAL_POLICY_VERSION, type SchedulerName } from "@/lib/retrievalTasks/session";
 import { getVersionStamp, hashPrompt } from "@/lib/researchVersion";
@@ -99,6 +99,7 @@ export async function POST(req: NextRequest) {
       }
     }
     if (!word) return badRequest("No study word available", 409);
+    if(word.cefrBand==="unclassified") return badRequest("Age-specific timing/task feature policy requires review; no CEFR is inferred from age",409);
 
     const ageGroup = (participant as any).ageGroup;
     if (!ageGroup) return badRequest("Verified age group required for material review", 409);

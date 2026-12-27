@@ -28,7 +28,7 @@
 import { acisDecide, type AcisCandidate, type AcisDecision, type AgeGroupId } from "./acis";
 import { rptsDecide, type RptsDecision } from "./rpts";
 import type { RetrievalType } from "./retrievalTasks/types";
-import { getActiveWords, getWordById, type WordEntry } from "./wordBank";
+import { getResearchWordsForAge, getResearchWordById as getWordById, type ResearchVocabularyEntry as WordEntry } from "./researchVocabulary";
 import { isApproved, MATERIAL_VERSION } from "./materialApproval";
 import { reviewsForAge } from "./materialApprovalStore";
 
@@ -70,7 +70,7 @@ export async function runLiveWhatHowPolicy(opts: {
   const { models, participantCode, condition, ageGroup } = opts;
   const now = opts.now ?? new Date();
   const reviews = await reviewsForAge(ageGroup);
-  const words = getActiveWords().filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), ageGroup));
+  const words = getResearchWordsForAge(ageGroup).filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), ageGroup));
 
   // ---- Bulk state ---------------------------------------------------------
   const [sm2States, timingStates, wordStats, todayStats] = await Promise.all([
@@ -140,9 +140,9 @@ export async function runLiveWhatHowPolicy(opts: {
 
     return {
       itemId: w.id,
-      senseId: w.id, // word bank is single-sense per entry
-      materialVersion: MATERIAL_VERSION,
-      programPriority: w.cefrBand === "B2" ? 0.6 : 0.5,
+      senseId: w.senseId,
+      materialVersion: w.materialVersion,
+      programPriority: 0.5, // curriculum draft has no validated CEFR ordering
       approved: true,
       predictedRecall,
       due,
@@ -190,7 +190,7 @@ export async function runLiveWhatHowPolicy(opts: {
     .lean();
   let consecutiveProductive = 0;
   for (const r of recent as any[]) {
-    const t = r.retrievalType as number;
+    const t = r.retrievalType as RetrievalType;
     if (PRODUCTIVE_TYPES.includes(t)) consecutiveProductive++;
     else break;
   }

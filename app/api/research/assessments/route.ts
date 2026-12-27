@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { verifyRequest } from "@/lib/participantAuth";
+import { verifyBaselineCredential } from "@/lib/admission";
+import { admissionModel } from "@/lib/admissionStore";
 import { getResearchModels } from "@/lib/researchDbModels";
 import { getAgeAssessment, publicAssessmentForm, hashAssessmentForm, scoreAssessment, type AssessmentAgeGroup, type AssessmentStage } from "@/lib/ageAssessments";
 import { assessmentModels } from "@/lib/assessmentStore";
@@ -9,18 +11,24 @@ import { requireAssessmentCurriculum } from "@/lib/assessmentCurriculum";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   if (process.env.DART_RESEARCH_ENABLED !== "true") return NextResponse.json({ message: "Not found" }, { status: 404 });
-  const participantCode = verifyRequest(req.headers.get("authorization"));
-  if (!participantCode) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const legacyCode = verifyRequest(req.headers.get("authorization"));
+  const baseline = !legacyCode ? verifyBaselineCredential(req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]??"") : null;
+  if (!legacyCode && !baseline) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  if(baseline && process.env.RESEARCH_ADMISSION_ENABLED!=="true")return NextResponse.json({message:"Admission disabled"},{status:403});
   try {
     const b = await req.json();
     if (!["issue", "display", "submit"].includes(b.action)) throw new Error("Unknown action");
-    const { Participant } = await getResearchModels();
+    const Participant = legacyCode ? (await getResearchModels()).Participant : null;
+    const Admission = baseline ? await admissionModel() : null;
     const { Approval, Plan, Receipt } = await assessmentModels();
     const session = await Receipt.db.startSession();
     try { return await session.withTransaction(async () => {
-    const person = await Participant.findOne({ participantCode }).session(session).lean() as any;
+    const admission = baseline ? await Admission!.findOne({admissionId:baseline.admissionId,status:"claimed",credentialEpoch:baseline.epoch,credentialExpiresAt:{$gt:new Date()}}).session(session).lean() as any : null;
+    if(baseline && !admission)return NextResponse.json({message:"Admission unavailable"},{status:403});
+    const person = admission ? {participantCode:admission.participantCode,ageGroup:admission.ageGroup,condition:"unallocated"} : await Participant!.findOne({ participantCode:legacyCode }).session(session).lean() as any;
     if (!person || person.dropoutAt || !person.ageGroup) return NextResponse.json({ message: "Participant unavailable" }, { status: 403 });
-    const activePerson = await Participant.updateOne({ participantCode, dropoutAt: { $exists: false } }, { $inc: { assessmentUseChecks: 1 } }, { session });
+    const participantCode = person.participantCode;
+    const activePerson = admission ? await Admission!.updateOne({_id:admission._id,status:"claimed",credentialEpoch:baseline!.epoch},{$inc:{useChecks:1}},{session}) : await Participant!.updateOne({ participantCode, dropoutAt: { $exists: false } }, { $inc: { assessmentUseChecks: 1 } }, { session });
     if (!activePerson.matchedCount) return NextResponse.json({ message: "Participant unavailable" }, { status: 403 });
     const plan = await Plan.findOne({ participantCode }).session(session).lean() as any;
     if (!plan || plan.ageGroup !== person.ageGroup) throw new Error("Approved assessment schedule required");
@@ -38,6 +46,7 @@ export async function POST(req: NextRequest) {
       if (!receipt) return NextResponse.json({ message: "Unknown assessment receipt" }, { status: 403 });
       stage = receipt.stage;
     }
+    if(baseline && stage!=="A")return NextResponse.json({message:"Baseline credential cannot access practice or posttests"},{status:403});
     const window = assessmentWindow(plan, stage, now, prior.map((x: any) => x.stage));
     const form = getAgeAssessment(person.ageGroup as AssessmentAgeGroup, stage);
     const formHash = hashAssessmentForm(form);
@@ -51,15 +60,16 @@ export async function POST(req: NextRequest) {
     if (!lockedApproval.matchedCount || !lockedPlan.matchedCount) throw new Error("Review/plan changed");
     if (b.action === "issue") {
       receipt = await Receipt.findOne({ participantCode, stage, isActive: true }).session(session).lean();
-      if (receipt && (receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition || receipt.formHash !== formHash || receipt.approvalRevision !== approval.revision || receipt.planRevision !== plan.revision)) {
+      if (receipt && ((admission && receipt.admissionEpoch!==baseline!.epoch) || receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition || receipt.formHash !== formHash || receipt.approvalRevision !== approval.revision || receipt.planRevision !== plan.revision)) {
         await Receipt.updateOne({ _id: receipt._id }, { $set: { isActive: false, closedReason: "superseded-before-submission" } }, { session });
         receipt = null;
       }
       if (!receipt) [receipt] = await Receipt.create([{ receiptId: randomUUID(), participantCode, stage, ageGroup: person.ageGroup, condition: person.condition,
+        ...(admission?{subjectType:"admission",admissionId:admission.admissionId,admissionEpoch:baseline!.epoch}:{subjectType:"participant"}),
         formId: form.formId, formHash, formVersion: form.version, approvalRevision: approval.revision,
         planRevision: plan.revision, issuedAt: now, expiresAt: window.closesAt, isActive: true }], { session });
     }
-    if (receipt.isActive !== true || receipt.submittedAt || receipt.formHash !== formHash || receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition ||
+    if ((admission && (receipt.admissionId!==admission.admissionId || receipt.admissionEpoch!==baseline!.epoch)) || receipt.isActive !== true || receipt.submittedAt || receipt.formHash !== formHash || receipt.ageGroup !== person.ageGroup || receipt.condition !== person.condition ||
       receipt.approvalRevision !== approval.revision || receipt.planRevision !== plan.revision || new Date(receipt.expiresAt) <= now) throw new Error("Stale or completed assessment receipt");
     if (b.action === "issue") return NextResponse.json({ success: true, receiptId: receipt.receiptId, form: publicAssessmentForm(form), expiresAt: receipt.expiresAt });
     if (b.action === "display") {
@@ -74,6 +84,7 @@ export async function POST(req: NextRequest) {
     const result = await Receipt.updateOne({ receiptId: receipt.receiptId, participantCode, submittedAt: { $exists: false } },
       { $set: { submittedAt: now, isActive: false, closedReason: "submitted", supportUsed: b.supportUsed, responses: b.responses, scoring: { ...score, availableAt: gradedAt, source: "deterministic-key; productive-human-pending" } } }, { session });
     if (!result.modifiedCount) throw new Error("Already submitted");
+    if(admission)await Admission!.updateOne({_id:admission._id,credentialEpoch:baseline!.epoch},{$set:{baselineCompletedAt:now},$push:{audit:{action:"baseline-submitted",at:now,receiptId:receipt.receiptId}}},{session});
     // No item feedback or keys between forms; open responses need independent human scoring.
     return NextResponse.json({ success: true, status: "submitted", manualScoringRequired: true });
     }); } finally { await session.endSession(); }

@@ -10,7 +10,7 @@
 //   ?ids=w_001,w_002,...  — fetch specific IDs (comma-separated)
 
 import { NextRequest, NextResponse } from "next/server";
-import { WORD_BANK, getWordsByBand, getActiveWords, toPublicWordEntry } from "@/lib/wordBank";
+import { getResearchWordsForAge, publicResearchWord, type ResearchVocabularyEntry } from "@/lib/researchVocabulary";
 import { verifyRequest } from "@/lib/participantAuth";
 import { getAuthUser } from "@/lib/auth";
 import { getResearchModels } from "@/lib/researchDbModels";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   const bandFilter = searchParams.get("band") as "B1" | "B2" | null;
   const idsParam = searchParams.get("ids");
 
-  let words = getActiveWords();
+  let words:ResearchVocabularyEntry[] = [];
   // Participant exposure is age-scoped and review-gated even before scheduling.
   if (participant) {
     const { Participant } = await getResearchModels();
@@ -46,7 +46,11 @@ export async function GET(req: NextRequest) {
     const age = (person as any)?.ageGroup;
     if (!age || (person as any)?.dropoutAt) return NextResponse.json({ message: "Material review required" }, { status: 409 });
     const reviews = await reviewsForAge(age);
-    words = words.filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), age));
+    words = getResearchWordsForAge(age).filter(w => isApproved(w, reviews.find(r => r.itemId === w.id), age));
+  } else {
+    const age=searchParams.get("ageGroup");
+    if(!age)return NextResponse.json({message:"Age group required"},{status:400});
+    words=getResearchWordsForAge(age);
   }
 
   if (idsParam) {
@@ -59,6 +63,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     count: words.length,
-    words: words.map(toPublicWordEntry),
+    words: words.map(publicResearchWord),
   });
 }
